@@ -17,7 +17,12 @@ a setting for what it does, and press **Test** to feel it while the game is paus
 choose **Pulse** (R2 goes light and pulses) or **Wall** (R2 pushes back). It learns each car while you drive, and starts over
 with a new car, tyre type or session.
 
-The **lightbar** shows RPM (yellow, red, then flashing blue to shift), or lights up while TC (blue) or ABS (red) works.
+The **lightbar** has three lights you can switch on separately. If several apply at once, the first in this list wins:
+
+- **Optimal Shift Light** (blue): comes on just before the best moment to shift up. The app learns it for each gear from the
+  engine's torque, and starts over with a new car. Until a gear is learned, the light comes on at 96% of max RPM.
+- **ABS Active Light** (red): ABS works.
+- **TC Active Light** (yellow): TC cuts power.
 
 **Start Telemetry Capture** records to `captures\` as `.csv.gz` until you stop it or close the app. You can start it at any time, and
 one recording can span several sessions: it waits whenever AMS 2 sends nothing.

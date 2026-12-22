@@ -34,6 +34,7 @@ internal sealed class TelemetryCapture
         ("rpm", r => Number(r.T.Rpm, "F1")),
         ("max_rpm", r => Number(r.T.MaxRpm, "F1")),
         ("gear", r => Text(r.T.Gear)),
+        ("num_gears", r => Text(r.T.GearCount)),
         ("gas", r => Number(r.T.Throttle)),
         ("gas_unfiltered", r => Number(r.T.UnfilteredThrottle)),
         ("brake", r => Number(r.T.Brake)),
@@ -79,6 +80,8 @@ internal sealed class TelemetryCapture
         ("slip_type", r => r.Settings.SlipType.ToString()),
         ("slip_strength", r => r.Settings.SlipStrength.ToString()),
         ("slip_activation", r => r.Settings.SlipActivation.ToString()),
+        ("shift_rpm", r => Number(r.ShiftRpm ?? 0, "F0")),
+        ("light_rgb", r => $"{r.Output.Light.Red:X2}{r.Output.Light.Green:X2}{r.Output.Light.Blue:X2}"),
         ("capture_dropped", r => Text(r.Dropped))
     ];
 
@@ -114,7 +117,7 @@ internal sealed class TelemetryCapture
 
     // Called by the output thread only.
     public void TryWrite(TelemetrySnapshot telemetry, DrivingState driving, byte nativeLarge, byte nativeSmall,
-        in FeedbackFrame output, SlipReading? slip, AppSettings settings)
+        in FeedbackFrame output, SlipReading? slip, float? shiftRpm, AppSettings settings)
     {
         // Published just before this capture started.
         long at = telemetry.ObservedTimestamp;
@@ -125,7 +128,7 @@ internal sealed class TelemetryCapture
             Interlocked.Add(ref _recordedTicks, _previousAt == 0 ? 0 : at - _previousAt);
         _previousAt = at;
         var row = new Row(telemetry, driving, (at - _startedAt) / (double)Stopwatch.Frequency, delta,
-            nativeLarge, nativeSmall, output, slip, settings, _dropped);
+            nativeLarge, nativeSmall, output, slip, shiftRpm, settings, _dropped);
         if (!_pending.Writer.TryWrite(row))
             _dropped++;
     }
@@ -210,5 +213,5 @@ internal sealed class TelemetryCapture
     ];
 
     private sealed record Row(TelemetrySnapshot T, DrivingState Driving, double Seconds, double DeltaMilliseconds,
-        byte NativeLarge, byte NativeSmall, FeedbackFrame Output, SlipReading? Slip, AppSettings Settings, long Dropped);
+        byte NativeLarge, byte NativeSmall, FeedbackFrame Output, SlipReading? Slip, float? ShiftRpm, AppSettings Settings, long Dropped);
 }

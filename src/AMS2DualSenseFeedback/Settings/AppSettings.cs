@@ -15,9 +15,6 @@ internal enum SlipStrength { Low, Medium, High }
 [JsonConverter(typeof(JsonStringEnumConverter<SlipActivation>))]
 internal enum SlipActivation { Earliest, Earlier, Early, Standard, Late, Later, Latest }
 
-[JsonConverter(typeof(JsonStringEnumConverter<LightbarMode>))]
-internal enum LightbarMode { Off, Rpm, Tc, Abs, TcAndAbs }
-
 internal sealed record AppSettings
 {
     public const int MaxGameVibrationPercent = 200;
@@ -30,7 +27,9 @@ internal sealed record AppSettings
     public SlipActivation SlipActivation { get; init; } = SlipActivation.Standard;
     public int GameVibrationPercent { get; init; } = 100;
     public double QuietThresholdPercent { get; init; } = 5;
-    public LightbarMode Lightbar { get; init; } = LightbarMode.Rpm;
+    public bool ShiftLight { get; init; } = true;
+    public bool TcLight { get; init; }
+    public bool AbsLight { get; init; }
 
     // The file can be edited by hand.
     private AppSettings Sanitize() => this with
@@ -40,7 +39,6 @@ internal sealed record AppSettings
         SlipType = Known(SlipType, SlipType.Off),
         SlipStrength = Known(SlipStrength, SlipStrength.Medium),
         SlipActivation = Known(SlipActivation, SlipActivation.Standard),
-        Lightbar = Known(Lightbar, LightbarMode.Rpm),
         GameVibrationPercent = Math.Clamp(GameVibrationPercent, 0, MaxGameVibrationPercent),
         QuietThresholdPercent = Math.Clamp(QuietThresholdPercent, 0, MaxQuietThresholdPercent)
     };

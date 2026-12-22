@@ -87,20 +87,9 @@
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Lightbar" />
-            <ui:SettingRow x:Name="LightbarRow" Title="Mode" />
-            <ItemsControl x:Name="LightbarLegend" Height="17" Margin="218,7,0,13" Focusable="False">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel Margin="0,0,14,0" Orientation="Horizontal">
-                            <Border Width="18" Height="8" Margin="0,1,6,0" Background="{Binding Brush}" CornerRadius="2" />
-                            <TextBlock FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" Text="{Binding Meaning}" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ui:SettingRow x:Name="ShiftLightRow" Margin="0,0,0,19" Hint="Blue when it’s time to shift up" Title="Optimal Shift Light" />
+            <ui:SettingRow x:Name="TcLightRow" Margin="0,0,0,19" Hint="Yellow while TC cuts power" Title="TC Active Light" />
+            <ui:SettingRow x:Name="AbsLightRow" Margin="0,0,0,18" Hint="Red while ABS works" Title="ABS Active Light" />
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,9" Style="{StaticResource Text.Section}" Text="Tools" />

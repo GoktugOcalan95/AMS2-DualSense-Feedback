@@ -53,6 +53,8 @@
         <Canvas x:Name="Ticks" Grid.Column="1" Height="4" Margin="0,24,0,0" />
         <Slider x:Name="Slider" Grid.Column="1" Height="24" VerticalAlignment="Center" Style="{StaticResource Slider.Setting}" />
         <ListBox x:Name="Choices" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Segments}" Visibility="Collapsed" />
+        <CheckBox x:Name="Toggle" Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" Style="{StaticResource Switch}"
+                  Visibility="Collapsed" />
         <TextBlock x:Name="ValueText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="14" />
         <Button x:Name="TestButton" Grid.Column="3" Width="56" Height="30" HorizontalAlignment="Right"
                 Click="TestButton_Click" Content="Test" Style="{StaticResource Button.Test}" />

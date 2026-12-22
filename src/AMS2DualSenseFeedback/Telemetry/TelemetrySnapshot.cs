@@ -25,6 +25,8 @@ internal sealed class TelemetrySnapshot
     public float Rpm { get; init; }
     public float MaxRpm { get; init; }
     public int Gear { get; init; }
+    // Not positive when the game doesn't say.
+    public int GearCount { get; init; }
     public float Throttle { get; init; }
     public float UnfilteredThrottle { get; init; }
     public float Brake { get; init; }

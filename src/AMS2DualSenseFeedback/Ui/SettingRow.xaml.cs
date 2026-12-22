@@ -6,8 +6,8 @@ using System.Windows.Shapes;
 
 namespace AMS2DualSenseFeedback.Ui;
 
-// One setting: name with its explanation, a slider with its value or a set of
-// choices, and usually a Test button.
+// One setting: name with its explanation, a slider with its value, a set of choices
+// or a switch, and usually a Test button.
 internal sealed partial class SettingRow : UserControl
 {
     private const double SliderWidth = 208;
@@ -23,6 +23,7 @@ internal sealed partial class SettingRow : UserControl
     {
         InitializeComponent();
         Slider.ValueChanged += (_, _) => ValueChanged?.Invoke();
+        Toggle.Click += (_, _) => ValueChanged?.Invoke();
         Choices.SelectionChanged += (_, e) =>
         {
             // Ctrl+click would leave nothing selected.
@@ -39,6 +40,7 @@ internal sealed partial class SettingRow : UserControl
             TitleText.Text = value;
             AutomationProperties.SetName(Slider, value);
             AutomationProperties.SetName(Choices, value);
+            AutomationProperties.SetName(Toggle, value);
             AutomationProperties.SetName(Help, $"About {value}");
         }
     }
@@ -57,6 +59,12 @@ internal sealed partial class SettingRow : UserControl
 
     private bool HasChoices => Choices.Items.Count != 0;
 
+    public bool IsOn
+    {
+        get => Toggle.IsChecked == true;
+        set => Toggle.IsChecked = value;
+    }
+
     // The slider's value, or the index of the choice.
     public double Value
     {
@@ -68,18 +76,19 @@ internal sealed partial class SettingRow : UserControl
         }
     }
 
-    // Set these before the value. Relative widths; equal by default.
-    public void ConfigureChoices(string[] labels, double[]? widths = null)
+    public void ConfigureSwitch()
+    {
+        Slider.Visibility = ValueText.Visibility = Visibility.Collapsed;
+        Toggle.Visibility = Visibility.Visible;
+    }
+
+    // Set these before the value.
+    public void ConfigureChoices(string[] labels)
     {
         Slider.Visibility = ValueText.Visibility = Visibility.Collapsed;
         Choices.Visibility = Visibility.Visible;
-        double total = widths?.Sum() ?? labels.Length;
-        for (int index = 0; index < labels.Length; index++)
-            Choices.Items.Add(new ListBoxItem
-            {
-                Content = labels[index],
-                Width = ChoicesWidth * (widths?[index] ?? 1) / total
-            });
+        foreach (string label in labels)
+            Choices.Items.Add(new ListBoxItem { Content = label, Width = ChoicesWidth / labels.Length });
     }
 
     // Set these before the value, which is limited to the maximum.
@@ -116,13 +125,6 @@ internal sealed partial class SettingRow : UserControl
         HelpBody.Text = help;
         CurvePanel.Visibility = curve is null ? Visibility.Collapsed : Visibility.Visible;
         CurveBars.ItemsSource = curve?.Select(level => new { Level = level, Height = level * 6.0 }).ToArray();
-    }
-
-    // For a setting without an explanation: only its name, centred.
-    public void HideHelp()
-    {
-        Help.Visibility = HintText.Visibility = Visibility.Collapsed;
-        NamePanel.VerticalAlignment = VerticalAlignment.Center;
     }
 
     // Dimmed while another setting makes this one irrelevant. The explanation

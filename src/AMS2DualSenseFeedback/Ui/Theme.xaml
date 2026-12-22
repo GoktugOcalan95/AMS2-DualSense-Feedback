@@ -174,6 +174,28 @@
         </Setter>
     </Style>
 
+    <Style x:Key="Switch" TargetType="CheckBox">
+        <Setter Property="Width" Value="44" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border x:Name="Track" Background="{StaticResource Brush.Track}" CornerRadius="12">
+                        <Ellipse x:Name="Thumb" Width="18" Height="18" Margin="3" HorizontalAlignment="Left"
+                                 Fill="{StaticResource Brush.Text}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="{StaticResource Brush.Accent}" />
+                            <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- The outer margin leaves room for the shadow; the offsets cancel it. -->
     <Style x:Key="Tooltip" TargetType="ToolTip">
         <Setter Property="HorizontalOffset" Value="-12" />

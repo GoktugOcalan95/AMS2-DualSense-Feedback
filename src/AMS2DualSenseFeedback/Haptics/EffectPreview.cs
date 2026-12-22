@@ -5,7 +5,8 @@ namespace AMS2DualSenseFeedback.Haptics;
 
 internal enum PreviewEffect
 {
-    None, BrakeResistance, ThrottleResistance, SlipFeedback, GameVibration, QuietThreshold, Lightbar
+    None, BrakeResistance, ThrottleResistance, SlipFeedback, GameVibration, QuietThreshold,
+    ShiftLight, TcLight, AbsLight
 }
 
 // A timed test of one effect, started from another thread and played by the
@@ -63,7 +64,7 @@ internal sealed class EffectPreview
     {
         PreviewEffect.GameVibration => 1.5,
         PreviewEffect.QuietThreshold => 2.5,
-        PreviewEffect.Lightbar => 4,
+        PreviewEffect.ShiftLight or PreviewEffect.TcLight or PreviewEffect.AbsLight => 2,
         _ => 10
     };
 }

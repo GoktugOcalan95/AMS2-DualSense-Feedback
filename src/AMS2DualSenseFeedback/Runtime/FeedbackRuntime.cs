@@ -166,7 +166,8 @@ internal sealed class FeedbackRuntime : IDisposable
 
                 if (snapshot is not null && snapshot != captured)
                 {
-                    _capture()?.TryWrite(snapshot, driving, nativeLarge, nativeSmall, frame, _engine.Slip, settings);
+                    _capture()?.TryWrite(snapshot, driving, nativeLarge, nativeSmall, frame, _engine.Slip,
+                        _engine.ShiftRpm, settings);
                     captured = snapshot;
                 }
 

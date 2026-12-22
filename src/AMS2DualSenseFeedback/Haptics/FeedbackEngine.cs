@@ -15,12 +15,14 @@ internal sealed class FeedbackEngine(EffectPreview preview)
 
     private readonly GameVibration _vibration = new();
     private readonly SlipFeedback _slip = new();
+    private readonly ShiftLight _shift = new();
     private readonly Lightbar _lightbar = new();
     private bool _slipTestPressed;
     private bool _wasSlipping;
     private long _slippingSince;
 
     public SlipReading? Slip => _slip.Reading;
+    public float? ShiftRpm => _shift.ShiftRpm;
 
     public FeedbackFrame Compute(long now, AppSettings settings, DrivingState driving, TelemetrySnapshot? telemetry,
         byte nativeLarge, byte nativeSmall, byte rightTrigger)
@@ -57,9 +59,15 @@ internal sealed class FeedbackEngine(EffectPreview preview)
         }
         _wasSlipping = slipping;
 
-        LightColor light = _lightbar.Compute(now, settings.Lightbar, live ? telemetry : null);
-        if (test == PreviewEffect.Lightbar)
-            light = Lightbar.Preview(now, settings.Lightbar, progress);
+        TelemetrySnapshot? driven = live ? telemetry : null;
+        bool timeToShift = _shift.Update(driven, _slip.Reading?.Drivetrain ?? Drivetrain.Unknown);
+        LightColor light = test switch
+        {
+            PreviewEffect.ShiftLight => Lightbar.Shift,
+            PreviewEffect.TcLight => Lightbar.Tc,
+            PreviewEffect.AbsLight => Lightbar.Abs,
+            _ => _lightbar.Compute(now, settings, driven, timeToShift)
+        };
 
         return new FeedbackFrame(
             ToByte(large),

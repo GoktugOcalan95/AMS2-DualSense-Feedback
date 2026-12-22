@@ -94,6 +94,7 @@ internal sealed unsafe class Ams2SharedMemoryReader(string mapName = "$pcars2$")
             Rpm = page->Rpm,
             MaxRpm = page->MaxRpm,
             Gear = page->Gear,
+            GearCount = page->GearCount,
             Throttle = page->Throttle,
             UnfilteredThrottle = page->UnfilteredThrottle,
             Brake = page->Brake,

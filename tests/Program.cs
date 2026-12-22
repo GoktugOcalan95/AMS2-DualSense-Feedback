@@ -29,6 +29,7 @@ Check("The reader returns only complete new updates, from the header's offsets",
     view.WriteArray(6444, Encoding.UTF8.GetBytes("McLaren 720S GT3"), 0, 16);
     view.Write(6808, 5u);
     view.Write(6852, 7100f);
+    view.Write(6880, 6);
     view.Write(6888, (byte)1);
     view.Write(6920 + 8, -61.5f);
     view.Write(7040 + 12, 28.25f);
@@ -42,7 +43,7 @@ Check("The reader returns only complete new updates, from the header's offsets",
     Sequence(102);
     TelemetrySnapshot t = reader.TryReadNext() ?? throw new InvalidOperationException("missed an update");
     Assert(t.GameState == Ams2GameState.Playing && t.PitMode == Ams2PitMode.DrivingOutOfGarage, "state");
-    Assert(t.LapsCompleted == 7 && t.Rpm == 7100f && t.AntiLockActive && t.TractionControlSetting == 4, "car values");
+    Assert(t.LapsCompleted == 7 && t.Rpm == 7100f && t.GearCount == 6 && t.AntiLockActive && t.TractionControlSetting == 4, "car values");
     Assert(t.LocalVelocity.Z == -61.5f && t.TyreRps.RearRight == 28.25f && t.RainDensity == 0.5f, "physics values");
     Assert(t.SuspensionTravel.FrontLeft == 0.031f && t.SuspensionVelocity.RearRight == -0.25f, "suspension");
     Assert(t.Session.CarName == "McLaren 720S GT3" && t.Session.TyreCompound.RearRight == "Slick", "names");
@@ -176,36 +177,63 @@ Check("The slip test plays from 60% R2 travel until a clear lift", () =>
     }
 });
 
-Check("The lightbar shows RPM stages, or TC and ABS with ABS first, and reaches the controller", () =>
+Check("The shift light learns each gear's best shift point, never past the limiter", () =>
 {
-    LightColor dark = default, yellow = new(255, 220, 0), red = new(255, 0, 0), shift = new(0, 90, 255), blue = new(0, 0, 255);
-    LightColor At8000(float rpm, int gear = 3) => Light(new FeedbackEngine(new EffectPreview()), 1, LightbarMode.Rpm, rpm, gear);
-    Assert(At8000(6500) == dark && At8000(6600) == yellow && At8000(7250) == red && At8000(7700) == shift, "RPM stages");
-    Assert(At8000(7700, gear: 0) == red, "asked for a shift in neutral");
+    // Torque falls evenly to zero at 12600 rpm, and the next gear drops the RPM to 80%.
+    // Both gears then pull equally at 12600 / (1 + 0.8) = 7000.
+    var falling = new ShiftDrive(rpm => (12600 - rpm) / 20);
+    Assert(Math.Abs(falling.LitAt(gear: 2) - 7680) <= 20, "not at 96% before learning");
+    falling.Learn();
+    // The RPM climbs by 1000 a second, so 0.3 s ahead is 300.
+    Assert(Math.Abs(falling.LitAt(gear: 2) - 6700) <= 60, $"lit at {falling.LitAt(gear: 2)}, not 0.3 s before 7000");
+    Assert(Math.Abs(falling.Engine.ShiftRpm!.Value - 7000) <= 60, $"learned {falling.Engine.ShiftRpm}");
+    Assert(float.IsNaN(falling.LitAt(gear: 3)), "asked for a shift in top gear");
 
-    FeedbackEngine revving = Engine();
-    Light(revving, 1, LightbarMode.Rpm, 7700);
-    Assert(Light(revving, 1.10, LightbarMode.Rpm, 7700) == dark && Light(revving, 1.18, LightbarMode.Rpm, 7700) == shift, "no 6 Hz flash");
-    Assert(Light(revving, 1.20, LightbarMode.Rpm, 7180) == red, "flickered just below a stage");
+    var pulling = new ShiftDrive(_ => 300);
+    pulling.Learn();
+    Assert(Math.Abs(pulling.LitAt(gear: 2) - 7580) <= 20, "not 0.3 s before 98.5% with an engine that pulls to the top");
+    pulling.Car = "Other car";
+    Assert(Math.Abs(pulling.LitAt(gear: 2) - 7680) <= 20, "kept across a car change");
+});
 
+Check("The shift light doesn't flicker, and the lightbar shows shift before ABS before TC", () =>
+{
+    LightColor dark = default, blue = new(0, 90, 255), yellow = new(255, 220, 0), red = new(255, 0, 0);
     const uint tc = 1 << 6;
-    FeedbackEngine aids = Engine();
-    Assert(Light(aids, 1, LightbarMode.TcAndAbs, 7700, flags: tc) == blue, "TC");
-    Assert(Light(aids, 1.05, LightbarMode.TcAndAbs, 7700, flags: tc, abs: true) == red, "ABS over TC");
-    Assert(Light(aids, 1.19, LightbarMode.TcAndAbs, 7700) == red && Light(aids, 1.25, LightbarMode.TcAndAbs, 7700) == dark, "hold");
-    Assert(Light(aids, 2, LightbarMode.Tc, 7700, abs: true) == dark && Light(aids, 3, LightbarMode.Abs, 7700, flags: tc) == dark,
-        "showed the aid that isn't selected");
-    Assert(Light(Engine(), 1, LightbarMode.Off, 7700, flags: tc, abs: true) == dark, "lit while Off");
+    var shift = new AppSettings();
+    var aids = new AppSettings { ShiftLight = false, TcLight = true, AbsLight = true };
+    AppSettings all = aids with { ShiftLight = true };
+
+    FeedbackEngine engine = Engine();
+    Light(engine, 1, shift, 6000);
+    Assert(Light(engine, 1.2, shift, 7700) == blue && Light(engine, 1.3, shift, 7400) == blue, "flickered just below the shift point");
+    // Upshifts as AMS 2 reports them: neutral, a wrong gear for one update, then the
+    // new gear. Some cars go straight to the new gear.
+    Assert(Light(engine, 1.4, shift, 7900, gear: 0) == dark, "still lit during the shift");
+    Assert(Light(engine, 1.47, shift, 7800, gear: 2) == dark, "lit again by the wrong gear");
+    Assert(Light(engine, 1.48, shift, 7700, gear: 4) == dark && Light(engine, 1.7, shift, 7700, gear: 4) == blue, "next gear");
+    Assert(Light(engine, 1.8, shift, 7700, gear: 5) == dark, "still lit after a shift without neutral");
+    Assert(Light(engine, 2, shift, 7700, gear: 5) == blue && Light(engine, 2.1, shift, 7700, gear: 5, throttle: 0) == dark, "lift");
+
+    engine = Engine();
+    Light(engine, 1, all, 6000);
+    Assert(Light(engine, 1.2, all, 7000, flags: tc) == yellow, "TC");
+    Assert(Light(engine, 1.25, all, 7000, flags: tc, abs: true) == red, "ABS over TC");
+    Assert(Light(engine, 1.26, all, 7700, flags: tc, abs: true) == blue, "shift over both");
+    Assert(Light(engine, 1.39, aids, 7700) == red && Light(engine, 1.45, aids, 7700) == dark, "hold");
+    Assert(Light(engine, 2, aids with { AbsLight = false }, 7700, abs: true) == dark
+        && Light(engine, 3, aids with { TcLight = false }, 7700, flags: tc) == dark, "showed a light that is switched off");
 
     var report = new byte[DualSenseReportBuilder.UsbReportLength];
     DualSenseReportBuilder.BuildUsb(FeedbackFrame.Off with { Light = new(1, 2, 3) }, report, initializeLights: false);
     Assert(report[43..48] is [0, 0, 1, 2, 3], "report bytes");
 
-    static LightColor Light(FeedbackEngine engine, double time, LightbarMode mode, float rpm, int gear = 3, uint flags = 0, bool abs = false)
-        => engine.Compute(At(time), new AppSettings { Lightbar = mode }, DrivingState.Driving, new TelemetrySnapshot
+    static LightColor Light(FeedbackEngine engine, double time, AppSettings settings, float rpm, int gear = 3, float throttle = 1,
+        uint flags = 0, bool abs = false)
+        => engine.Compute(At(time), settings, DrivingState.Driving, new TelemetrySnapshot
         {
             ObservedTimestamp = At(time), Sequence = 2, Session = Names("Car"), GameState = Ams2GameState.Playing,
-            Rpm = rpm, MaxRpm = 8000, Gear = gear, CarFlags = flags, AntiLockActive = abs
+            Rpm = rpm, MaxRpm = 8000, Gear = gear, GearCount = 6, UnfilteredThrottle = throttle, CarFlags = flags, AntiLockActive = abs
         }, 0, 0, 0).Light;
 });
 
@@ -222,7 +250,7 @@ Check("A capture is a complete .csv.gz with matching columns", () =>
             {
                 ObservedTimestamp = Stopwatch.GetTimestamp(), Sequence = row * 2, Rpm = 6500.5f,
                 Session = Names("Car \"R\", Evo")
-            }, DrivingState.Driving, 10, 20, FeedbackFrame.Off, null, new AppSettings());
+            }, DrivingState.Driving, 10, 20, FeedbackFrame.Off, null, null, new AppSettings());
         capture.Finish();
         using var text = new StreamReader(new GZipStream(File.OpenRead(path), CompressionMode.Decompress));
         string[] lines = text.ReadToEnd().Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
@@ -318,4 +346,40 @@ sealed class SlipDrive
 
     private static long At(double seconds) => (long)(Stopwatch.Frequency * (seconds + 1));
     private static SessionInfo Names(string car) => new(car, "GT3", "Monza", "GP", new("Slick", "Slick", "Slick", "Slick"));
+}
+// A three-speed car at full throttle whose RPM climbs by 1000 a second, with the
+// given torque curve and a maximum of 8000.
+sealed class ShiftDrive(Func<float, float> torque)
+{
+    private double _time = 1;
+
+    public FeedbackEngine Engine { get; } = new(new EffectPreview());
+    public string Car { get; set; } = "Test car";
+
+    public void Learn()
+    {
+        for (int gear = 1; gear <= 3; gear++) LitAt(gear);
+    }
+
+    // Revs one gear from 4500 to 8000 rpm. Returns where the light came on, or NaN.
+    public float LitAt(int gear)
+    {
+        float lit = float.NaN;
+        for (float rpm = 4500; rpm < 8000; rpm += 4)
+        {
+            _time += 0.004;
+            float wheel = -rpm / (100 * MathF.Pow(0.8f, gear));
+            long now = (long)(Stopwatch.Frequency * _time);
+            LightColor light = Engine.Compute(now, new AppSettings(), DrivingState.Driving, new TelemetrySnapshot
+            {
+                ObservedTimestamp = now, Sequence = 2, GameState = Ams2GameState.Playing,
+                Session = new(Car, "GT3", "Monza", "GP", new("Slick", "Slick", "Slick", "Slick")),
+                Rpm = rpm, MaxRpm = 8000, Gear = gear, GearCount = 3, Throttle = 1, UnfilteredThrottle = 1,
+                EngineTorque = torque(rpm), SpeedMetersPerSecond = -wheel * 0.34f, LocalVelocity = new(0, 0, wheel * 0.34f),
+                LocalAcceleration = new(0, 0, -3), TyreRps = new(wheel, wheel, wheel, wheel)
+            }, 0, 0, 0).Light;
+            if (light != default && float.IsNaN(lit)) lit = rpm;
+        }
+        return lit;
+    }
 }

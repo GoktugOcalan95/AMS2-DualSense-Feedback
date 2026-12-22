@@ -48,8 +48,9 @@ internal sealed partial class MainWindow : Window
         VibrationRow.ConfigureSlider(AppSettings.MaxGameVibrationPercent, step: 5, largeStep: 10);
         VibrationRow.SetKeyboardStep(1);
         QuietRow.ConfigureSlider(AppSettings.MaxQuietThresholdPercent, step: 0.5, largeStep: 1);
-        LightbarRow.ConfigureChoices(["Off", "RPM", "TC", "ABS", "TC + ABS"], [46, 54, 46, 47, 85]);
-        LightbarRow.HideHelp();
+        ShiftLightRow.ConfigureSwitch();
+        TcLightRow.ConfigureSwitch();
+        AbsLightRow.ConfigureSwitch();
         BrakeRow.Value = (int)settings.BrakeResistance;
         ThrottleRow.Value = (int)settings.ThrottleResistance;
         SlipTypeRow.Value = (int)settings.SlipType;
@@ -57,12 +58,15 @@ internal sealed partial class MainWindow : Window
         SlipActivationRow.Value = (int)settings.SlipActivation;
         VibrationRow.Value = settings.GameVibrationPercent;
         QuietRow.Value = settings.QuietThresholdPercent;
-        LightbarRow.Value = (int)settings.Lightbar;
+        ShiftLightRow.IsOn = settings.ShiftLight;
+        TcLightRow.IsOn = settings.TcLight;
+        AbsLightRow.IsOn = settings.AbsLight;
         ShowSettings();
 
         foreach (SettingRow row in new[]
                  {
-                     BrakeRow, ThrottleRow, SlipTypeRow, SlipStrengthRow, SlipActivationRow, VibrationRow, QuietRow, LightbarRow
+                     BrakeRow, ThrottleRow, SlipTypeRow, SlipStrengthRow, SlipActivationRow, VibrationRow, QuietRow,
+                     ShiftLightRow, TcLightRow, AbsLightRow
                  })
             row.ValueChanged += ReadRows;
         BrakeRow.TestClicked += () => ToggleTest(PreviewEffect.BrakeResistance);
@@ -70,7 +74,9 @@ internal sealed partial class MainWindow : Window
         SlipTypeRow.TestClicked += () => ToggleTest(PreviewEffect.SlipFeedback);
         VibrationRow.TestClicked += () => ToggleTest(PreviewEffect.GameVibration);
         QuietRow.TestClicked += () => ToggleTest(PreviewEffect.QuietThreshold);
-        LightbarRow.TestClicked += () => ToggleTest(PreviewEffect.Lightbar);
+        ShiftLightRow.TestClicked += () => ToggleTest(PreviewEffect.ShiftLight);
+        TcLightRow.TestClicked += () => ToggleTest(PreviewEffect.TcLight);
+        AbsLightRow.TestClicked += () => ToggleTest(PreviewEffect.AbsLight);
         _timer.Tick += (_, _) => Refresh();
     }
 
@@ -129,7 +135,9 @@ internal sealed partial class MainWindow : Window
         VibrationRow.ShowTest(canTest && vibrates, Countdown(PreviewEffect.GameVibration, "Feel the grips"));
         // The threshold comes after the multiplier, so without vibration there is nothing to feel.
         QuietRow.ShowTest(canTest && vibrates, Countdown(PreviewEffect.QuietThreshold, "Rises until you feel it"));
-        LightbarRow.ShowTest(canTest && _settings.Lightbar != LightbarMode.Off, Countdown(PreviewEffect.Lightbar, "Watch the lightbar"));
+        ShiftLightRow.ShowTest(canTest && _settings.ShiftLight, Countdown(PreviewEffect.ShiftLight, "Watch the lightbar"));
+        TcLightRow.ShowTest(canTest && _settings.TcLight, Countdown(PreviewEffect.TcLight, "Watch the lightbar"));
+        AbsLightRow.ShowTest(canTest && _settings.AbsLight, Countdown(PreviewEffect.AbsLight, "Watch the lightbar"));
 
         string? Countdown(PreviewEffect effect, string instruction)
             => active == effect ? $"{instruction} · {Math.Ceiling(secondsLeft)} s left" : null;
@@ -154,7 +162,9 @@ internal sealed partial class MainWindow : Window
             SlipActivation = (SlipActivation)(int)Math.Round(SlipActivationRow.Value),
             GameVibrationPercent = (int)Math.Round(VibrationRow.Value),
             QuietThresholdPercent = QuietRow.Value,
-            Lightbar = (LightbarMode)(int)LightbarRow.Value
+            ShiftLight = ShiftLightRow.IsOn,
+            TcLight = TcLightRow.IsOn,
+            AbsLight = AbsLightRow.IsOn
         };
         if (settings == _settings) return;
         _settings = settings;
@@ -181,12 +191,12 @@ internal sealed partial class MainWindow : Window
                 : $"Rumble below {Percent(settings.QuietThresholdPercent)} is silent, and from " +
                   $"{Percent(settings.QuietThresholdPercent * 1.5, "0.0#")} it plays in full."));
 
-        LightbarLegend.ItemsSource = Legend(settings.Lightbar)
-            .Select(entry => new
-            {
-                Brush = new SolidColorBrush(Color.FromRgb(entry.Color.Red, entry.Color.Green, entry.Color.Blue)),
-                entry.Meaning
-            }).ToArray();
+        ShiftLightRow.ShowHelp(
+            "Comes on about 0.3 s before the best moment to shift up, which is when the next gear starts pulling harder.\n\n" +
+            "The app learns that moment for each gear from the engine’s torque, within seconds of full throttle. " +
+            "Until then the light comes on at 96% of max RPM. It wins over the other two lights.");
+        TcLightRow.ShowHelp("Lights up whenever traction control cuts power.");
+        AbsLightRow.ShowHelp("Lights up whenever ABS works. It wins over the TC light.");
 
         static string Percent(double value, string format = "0.0")
             => value.ToString(format, CultureInfo.InvariantCulture) + "%";
@@ -218,24 +228,6 @@ internal sealed partial class MainWindow : Window
 
         static string Each(Func<SlipStrength, byte> value)
             => $"{value(SlipStrength.Low)}, {value(SlipStrength.Medium)} and {value(SlipStrength.High)}";
-    }
-
-    private static (LightColor Color, string Meaning)[] Legend(LightbarMode mode)
-    {
-        (LightColor, string) tc = (Lightbar.Tc, "TC cuts power"), abs = (Lightbar.Abs, "ABS works");
-        return mode switch
-        {
-            LightbarMode.Rpm =>
-            [
-                (Lightbar.Approaching, $"{Lightbar.ApproachingAt * 100:0}%"),
-                (Lightbar.High, $"{Lightbar.HighAt * 100:0}%"),
-                (Lightbar.Shift, $"{Lightbar.ShiftAt * 100:0}% of max RPM, flashing")
-            ],
-            LightbarMode.Tc => [tc],
-            LightbarMode.Abs => [abs],
-            LightbarMode.TcAndAbs => [tc, abs],
-            _ => []
-        };
     }
 
     private void SaveSettings()

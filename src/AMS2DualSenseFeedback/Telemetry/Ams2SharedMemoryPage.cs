@@ -41,6 +41,7 @@ internal unsafe struct Ams2SharedMemoryPage
     [FieldOffset(6868)] public float Clutch;
     [FieldOffset(6872)] public float Steering;
     [FieldOffset(6876)] public int Gear;
+    [FieldOffset(6880)] public int GearCount;
     [FieldOffset(6888)] public byte AntiLockActive;
     [FieldOffset(6920)] public fixed float LocalVelocity[3];
     [FieldOffset(6944)] public fixed float AngularVelocity[3];
