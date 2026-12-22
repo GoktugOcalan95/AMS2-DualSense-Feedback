@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+dist/
+captures/
+*.user
+AMS2DualSenseFeedback.settings.json*

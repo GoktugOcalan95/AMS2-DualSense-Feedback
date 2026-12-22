@@ -1,0 +1,59 @@
+<UserControl
+    x:Class="AMS2DualSenseFeedback.Ui.SliderRow"
+    x:ClassModifier="internal"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Height="36"
+    Focusable="False">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="218" />
+            <ColumnDefinition Width="208" />
+            <ColumnDefinition Width="76" />
+            <ColumnDefinition Width="70" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel x:Name="NamePanel" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold" />
+                <Control x:Name="Help" Margin="7,0,0,0" Style="{StaticResource HelpBadge}"
+                         ToolTipService.PlacementTarget="{Binding ElementName=NamePanel}">
+                    <Control.ToolTip>
+                        <ToolTip Style="{StaticResource Tooltip}">
+                            <StackPanel>
+                                <TextBlock x:Name="HelpBody" TextWrapping="Wrap" />
+                                <StackPanel x:Name="CurvePanel" Visibility="Collapsed">
+                                    <ItemsControl x:Name="CurveBars" Height="82" Margin="0,0,-5,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,0,5,0" VerticalAlignment="Bottom">
+                                                    <TextBlock HorizontalAlignment="Center" FontSize="12" Text="{Binding Level}" />
+                                                    <Border Height="{Binding Height}" Background="{StaticResource Brush.Curve}" CornerRadius="1" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Grid Margin="0,8,0,0" TextElement.FontSize="12" TextElement.Foreground="#C3C9CE">
+                                        <TextBlock Text="Released" />
+                                        <TextBlock HorizontalAlignment="Center" Text="Force per travel zone, max 8" />
+                                        <TextBlock HorizontalAlignment="Right" Text="Fully pressed" />
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </ToolTip>
+                    </Control.ToolTip>
+                </Control>
+            </StackPanel>
+            <TextBlock x:Name="HintText" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" />
+        </StackPanel>
+
+        <Canvas x:Name="Ticks" Grid.Column="1" Height="4" Margin="0,24,0,0" />
+        <Slider x:Name="Slider" Grid.Column="1" Height="24" VerticalAlignment="Center" Style="{StaticResource Slider.Setting}" />
+        <TextBlock x:Name="ValueText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="14" />
+        <Button x:Name="TestButton" Grid.Column="3" Width="56" Height="30" HorizontalAlignment="Right"
+                Click="TestButton_Click" Content="Test" Style="{StaticResource Button.Test}" />
+    </Grid>
+</UserControl>

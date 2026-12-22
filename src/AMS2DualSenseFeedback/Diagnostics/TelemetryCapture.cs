@@ -1,0 +1,204 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO.Compression;
+using System.Numerics;
+using System.Text;
+using System.Threading.Channels;
+using AMS2DualSenseFeedback.Haptics;
+using AMS2DualSenseFeedback.Hardware.DualSense;
+using AMS2DualSenseFeedback.Telemetry;
+
+namespace AMS2DualSenseFeedback.Diagnostics;
+
+// Streams one row per telemetry update to a .csv.gz on its own thread. A full
+// queue drops rows (counted in capture_dropped) rather than delay feedback.
+internal sealed class TelemetryCapture
+{
+    private const int RowsPerFlush = 500;
+
+    // Column names match the ACC captures where the meaning is the same.
+    private static readonly (string Name, Func<Row, string> Value)[] Columns =
+    [
+        ("time_s", r => Number(r.Seconds, "F6")),
+        ("sample_dt_ms", r => Number(r.DeltaMilliseconds, "F3")),
+        ("packet", r => Text(r.T.Sequence)),
+        ("shared_memory_version", r => Text(r.T.Version)),
+        ("game_build", r => Text(r.T.BuildVersion)),
+        ("game_state", r => Text((uint)r.T.GameState)),
+        ("session_state", r => Text(r.T.SessionState)),
+        ("race_state", r => Text(r.T.RaceState)),
+        ("pit_mode", r => Text((uint)r.T.PitMode)),
+        ("driving_state", r => r.Driving.ToString()),
+        ("speed_kmh", r => Number(r.T.SpeedMetersPerSecond * 3.6f, "F4")),
+        ("rpm", r => Number(r.T.Rpm, "F1")),
+        ("max_rpm", r => Number(r.T.MaxRpm, "F1")),
+        ("gear", r => Text(r.T.Gear)),
+        ("gas", r => Number(r.T.Throttle)),
+        ("gas_unfiltered", r => Number(r.T.UnfilteredThrottle)),
+        ("brake", r => Number(r.T.Brake)),
+        ("brake_unfiltered", r => Number(r.T.UnfilteredBrake)),
+        ("clutch", r => Number(r.T.Clutch)),
+        ("steering", r => Number(r.T.Steering)),
+        ("engine_torque", r => Number(r.T.EngineTorque, "F2")),
+        .. Axes("local_v", t => t.LocalVelocity),
+        .. Axes("local_av", t => t.AngularVelocity),
+        .. Axes("local_acc", t => t.LocalAcceleration),
+        .. PerWheel("tyre_rps", t => t.TyreRps, v => Number(v)),
+        .. PerWheel("tyre_flags", t => t.TyreFlags, v => Text(v)),
+        .. PerWheel("terrain", t => t.Terrain, v => Text(v)),
+        ("car_flags", r => Text(r.T.CarFlags)),
+        ("abs_active", r => r.T.AntiLockActive ? "1" : "0"),
+        ("abs_setting", r => Text(r.T.AntiLockSetting)),
+        ("tc_setting", r => Text(r.T.TractionControlSetting)),
+        ("rain_density", r => Number(r.T.RainDensity)),
+        ("snow_density", r => Number(r.T.SnowDensity)),
+        ("current_lap", r => Text(r.T.CurrentLap)),
+        ("completed_laps", r => Text(r.T.LapsCompleted)),
+        ("lap_distance_m", r => Number(r.T.LapDistance, "F2")),
+        ("current_lap_s", r => Number(r.T.CurrentLapTime, "F3")),
+        ("last_lap_s", r => Number(r.T.LastLapTime, "F3")),
+        ("best_lap_s", r => Number(r.T.BestLapTime, "F3")),
+        ("car_name", r => Quoted(r.T.Session.CarName)),
+        ("car_class", r => Quoted(r.T.Session.CarClass)),
+        ("track", r => Quoted(r.T.Session.Track)),
+        ("track_variation", r => Quoted(r.T.Session.TrackVariation)),
+        .. PerWheel("tyre_compound", t => t.Session.TyreCompound, Quoted),
+        ("native_large", r => Text(r.NativeLarge)),
+        ("native_small", r => Text(r.NativeSmall)),
+        ("output_left", r => Text(r.Output.LeftActuator)),
+        ("output_right", r => Text(r.Output.RightActuator)),
+        .. Trigger("left_trigger", f => f.LeftTrigger),
+        .. Trigger("right_trigger", f => f.RightTrigger),
+        ("capture_dropped", r => Text(r.Dropped))
+    ];
+
+    private readonly Channel<Row> _pending = Channel.CreateBounded<Row>(
+        new BoundedChannelOptions(4096) { SingleReader = true });
+    private readonly string _path;
+    private readonly StreamWriter _writer;
+    private readonly Thread _writerThread;
+    private readonly long _startedAt = Stopwatch.GetTimestamp();
+    private long _previousAt;
+    private long _recordedTicks;
+    private long _rows;
+    private long _dropped;
+    private Exception? _failure;
+
+    // Leaves out the gaps where the game sent nothing.
+    public TimeSpan Recorded => Stopwatch.GetElapsedTime(0, Interlocked.Read(ref _recordedTicks));
+    public long Rows => Interlocked.Read(ref _rows);
+    public Exception? Failure => Volatile.Read(ref _failure);
+
+    public TelemetryCapture(string path)
+    {
+        _path = path;
+        _writer = new StreamWriter(
+            new GZipStream(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read),
+                CompressionLevel.Fastest),
+            new UTF8Encoding(false), 64 * 1024);
+        // A foreground thread: closing the app still finishes the file, even
+        // when nothing waits for it.
+        _writerThread = new Thread(WriteLoop) { IsBackground = false, Name = "Telemetry capture" };
+        _writerThread.Start();
+    }
+
+    // Called by the output thread only.
+    public void TryWrite(TelemetrySnapshot telemetry, DrivingState driving, byte nativeLarge, byte nativeSmall,
+        in FeedbackFrame output)
+    {
+        // Published just before this capture started.
+        long at = telemetry.ObservedTimestamp;
+        if (at < _startedAt || _pending.Reader.Completion.IsCompleted)
+            return;
+        double delta = _previousAt == 0 ? 0 : (at - _previousAt) * 1000d / Stopwatch.Frequency;
+        if (delta < 1000)
+            Interlocked.Add(ref _recordedTicks, _previousAt == 0 ? 0 : at - _previousAt);
+        _previousAt = at;
+        var row = new Row(telemetry, driving, (at - _startedAt) / (double)Stopwatch.Frequency, delta,
+            nativeLarge, nativeSmall, output, _dropped);
+        if (!_pending.Writer.TryWrite(row))
+            _dropped++;
+    }
+
+    // Returns at once; queued rows are still written.
+    public void Stop() => _pending.Writer.TryComplete();
+
+    // Waits until the file is complete.
+    public void Finish()
+    {
+        Stop();
+        _writerThread.Join();
+    }
+
+    private void WriteLoop()
+    {
+        try
+        {
+            using (_writer)
+            {
+                _writer.WriteLine(string.Join(',', Columns.Select(c => c.Name)));
+                while (_pending.Reader.WaitToReadAsync().AsTask().GetAwaiter().GetResult())
+                {
+                    while (_pending.Reader.TryRead(out Row? row))
+                    {
+                        for (int column = 0; column < Columns.Length; column++)
+                        {
+                            if (column != 0) _writer.Write(',');
+                            _writer.Write(Columns[column].Value(row));
+                        }
+                        _writer.WriteLine();
+                        // Keeps the file readable if the app is killed.
+                        if (Interlocked.Increment(ref _rows) % RowsPerFlush == 0)
+                            _writer.Flush();
+                    }
+                }
+            }
+            // Stopped before the game sent anything.
+            if (Rows == 0) File.Delete(_path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Typically a full disk. The owner reports it and ends the capture.
+            Volatile.Write(ref _failure, exception);
+            Stop();
+        }
+    }
+
+    private static string Text(IFormattable value) => value.ToString(null, CultureInfo.InvariantCulture);
+    private static string Number(double value, string format = "F5") => value.ToString(format, CultureInfo.InvariantCulture);
+    private static string Quoted(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
+
+    private static (string, Func<Row, string>)[] Axes(string name, Func<TelemetrySnapshot, Vector3> vector) =>
+    [
+        ($"{name}_x", r => Number(vector(r.T).X)),
+        ($"{name}_y", r => Number(vector(r.T).Y)),
+        ($"{name}_z", r => Number(vector(r.T).Z))
+    ];
+
+    private static (string, Func<Row, string>)[] PerWheel<T>(string name, Func<TelemetrySnapshot, Wheels<T>> wheels,
+        Func<T, string> format) =>
+    [
+        ($"{name}_fl", r => format(wheels(r.T).FrontLeft)),
+        ($"{name}_fr", r => format(wheels(r.T).FrontRight)),
+        ($"{name}_rl", r => format(wheels(r.T).RearLeft)),
+        ($"{name}_rr", r => format(wheels(r.T).RearRight))
+    ];
+
+    private static (string, Func<Row, string>)[] Trigger(string name, Func<FeedbackFrame, TriggerEffect> trigger) =>
+    [
+        ($"{name}_mode", r => Text(trigger(r.Output).Mode)),
+        ($"{name}_p0", r => Text(trigger(r.Output).P0)),
+        ($"{name}_p1", r => Text(trigger(r.Output).P1)),
+        ($"{name}_p2", r => Text(trigger(r.Output).P2)),
+        ($"{name}_p3", r => Text(trigger(r.Output).P3)),
+        ($"{name}_p4", r => Text(trigger(r.Output).P4)),
+        ($"{name}_p5", r => Text(trigger(r.Output).P5)),
+        ($"{name}_p6", r => Text(trigger(r.Output).P6)),
+        ($"{name}_p7", r => Text(trigger(r.Output).P7)),
+        ($"{name}_p8", r => Text(trigger(r.Output).P8)),
+        ($"{name}_p9", r => Text(trigger(r.Output).P9))
+    ];
+
+    private sealed record Row(TelemetrySnapshot T, DrivingState Driving, double Seconds, double DeltaMilliseconds,
+        byte NativeLarge, byte NativeSmall, FeedbackFrame Output, long Dropped);
+}
