@@ -107,6 +107,8 @@ internal sealed unsafe class Ams2SharedMemoryReader(string mapName = "$pcars2$")
             TyreRps = PerWheel(page->TyreRps),
             TyreFlags = PerWheel(page->TyreFlags),
             Terrain = PerWheel(page->Terrain),
+            SuspensionTravel = PerWheel(page->SuspensionTravel),
+            SuspensionVelocity = PerWheel(page->SuspensionVelocity),
             CarFlags = page->CarFlags,
             AntiLockActive = page->AntiLockActive != 0,
             AntiLockSetting = page->AntiLockSetting,

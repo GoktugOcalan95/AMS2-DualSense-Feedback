@@ -50,6 +50,8 @@ internal unsafe struct Ams2SharedMemoryPage
     [FieldOffset(7040)] public fixed float TyreRps[4];
     [FieldOffset(7300)] public float RainDensity;
     [FieldOffset(7320)] public uint SequenceNumber;
+    [FieldOffset(7340)] public fixed float SuspensionTravel[4];
+    [FieldOffset(7356)] public fixed float SuspensionVelocity[4];
     [FieldOffset(7392)] public float EngineTorque;
     [FieldOffset(19388)] public fixed byte TyreCompound[4 * CompoundLength];
     [FieldOffset(20572)] public float SnowDensity;

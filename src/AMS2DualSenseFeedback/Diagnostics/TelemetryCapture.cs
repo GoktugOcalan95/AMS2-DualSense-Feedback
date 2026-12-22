@@ -46,6 +46,8 @@ internal sealed class TelemetryCapture
         .. PerWheel("tyre_rps", t => t.TyreRps, v => Number(v)),
         .. PerWheel("tyre_flags", t => t.TyreFlags, v => Text(v)),
         .. PerWheel("terrain", t => t.Terrain, v => Text(v)),
+        .. PerWheel("susp_travel", t => t.SuspensionTravel, v => Number(v)),
+        .. PerWheel("susp_velocity", t => t.SuspensionVelocity, v => Number(v)),
         ("car_flags", r => Text(r.T.CarFlags)),
         ("abs_active", r => r.T.AntiLockActive ? "1" : "0"),
         ("abs_setting", r => Text(r.T.AntiLockSetting)),

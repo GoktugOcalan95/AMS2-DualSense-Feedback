@@ -38,6 +38,8 @@ internal sealed class TelemetrySnapshot
     public Wheels<float> TyreRps { get; init; }
     public Wheels<uint> TyreFlags { get; init; }
     public Wheels<uint> Terrain { get; init; }
+    public Wheels<float> SuspensionTravel { get; init; }
+    public Wheels<float> SuspensionVelocity { get; init; }
     public uint CarFlags { get; init; }
     public bool AntiLockActive { get; init; }
     public int AntiLockSetting { get; init; }

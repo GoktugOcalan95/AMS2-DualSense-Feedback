@@ -33,6 +33,8 @@ Check("The reader returns only complete new updates, from the header's offsets",
     view.Write(6920 + 8, -61.5f);
     view.Write(7040 + 12, 28.25f);
     view.Write(7300, 0.5f);
+    view.Write(7340, 0.031f);
+    view.Write(7356 + 12, -0.25f);
     view.WriteArray(19388 + 3 * 40, Encoding.UTF8.GetBytes("Slick"), 0, 5);
     view.Write(20664, 4);
     Sequence(101);
@@ -42,6 +44,7 @@ Check("The reader returns only complete new updates, from the header's offsets",
     Assert(t.GameState == Ams2GameState.Playing && t.PitMode == Ams2PitMode.DrivingOutOfGarage, "state");
     Assert(t.LapsCompleted == 7 && t.Rpm == 7100f && t.AntiLockActive && t.TractionControlSetting == 4, "car values");
     Assert(t.LocalVelocity.Z == -61.5f && t.TyreRps.RearRight == 28.25f && t.RainDensity == 0.5f, "physics values");
+    Assert(t.SuspensionTravel.FrontLeft == 0.031f && t.SuspensionVelocity.RearRight == -0.25f, "suspension");
     Assert(t.Session.CarName == "McLaren 720S GT3" && t.Session.TyreCompound.RearRight == "Slick", "names");
     Assert(reader.TryReadNext() is null, "returned the same update twice");
 
