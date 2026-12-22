@@ -13,6 +13,7 @@ internal sealed record RuntimeStatus(
     ControllerState Controller,
     string? ConflictingApp,
     bool GameRunning,
+    bool GameLoading,
     bool SharedMemoryFound,
     uint? UnsupportedVersion,
     DrivingState Driving,
@@ -34,6 +35,7 @@ internal sealed class FeedbackRuntime : IDisposable
     private readonly Thread _outputThread;
     private volatile bool _running = true;
     private volatile bool _gameRunning;
+    private volatile bool _gameLoading;
     private volatile bool _sharedMemoryFound;
     private volatile ControllerState _controller;
     private volatile string? _conflictingApp;
@@ -62,7 +64,7 @@ internal sealed class FeedbackRuntime : IDisposable
     public RuntimeStatus GetStatus()
     {
         TelemetrySnapshot? latest = _latest;
-        return new RuntimeStatus(_controller, _conflictingApp, _gameRunning, _sharedMemoryFound,
+        return new RuntimeStatus(_controller, _conflictingApp, _gameRunning, _gameLoading, _sharedMemoryFound,
             _unsupportedVersion is >= 0 and int version ? (uint)version : null,
             DrivingStates.Classify(latest, Stopwatch.GetTimestamp()), latest, _failure);
     }
@@ -98,6 +100,7 @@ internal sealed class FeedbackRuntime : IDisposable
             _sharedMemoryFound = _gameRunning && reader.TryConnect();
             if (!_sharedMemoryFound)
             {
+                _gameLoading = monitor.IsLoading;
                 Thread.Sleep(250);
                 continue;
             }

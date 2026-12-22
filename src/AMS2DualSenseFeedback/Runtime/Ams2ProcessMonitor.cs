@@ -34,6 +34,17 @@ internal sealed class Ams2ProcessMonitor : IDisposable
         return _process?.Id ?? 0;
     }
 
+    // True for a while after the game starts, when it may not have created its
+    // shared memory yet.
+    public bool IsLoading
+    {
+        get
+        {
+            try { return _process is not null && DateTime.Now - _process.StartTime < TimeSpan.FromSeconds(60); }
+            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception) { return false; }
+        }
+    }
+
     private static bool IsRunning(Process process)
     {
         try { return !process.HasExited; }

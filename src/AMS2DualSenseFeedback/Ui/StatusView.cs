@@ -54,7 +54,7 @@ internal sealed record StatusView(
 
         bool live = status.Driving is DrivingState.Driving or DrivingState.PitBox;
         (string game, StatusDot gameDot) = ("Waiting", StatusDot.Idle);
-        if (status is { GameRunning: true, SharedMemoryFound: false })
+        if (status is { GameRunning: true, GameLoading: false, SharedMemoryFound: false })
         {
             (game, gameDot) = ("No telemetry", StatusDot.Problem);
             problems.Add(new("Turn on Shared Memory in AMS 2", "Options → System → Shared Memory → Project CARS 2"));
@@ -73,6 +73,7 @@ internal sealed record StatusView(
         string session = status switch
         {
             { GameRunning: false } => "Start AMS 2 when you're ready",
+            { GameLoading: true, SharedMemoryFound: false } => "AMS 2 is loading",
             { Telemetry.Session: { CarName.Length: > 0 } names } => names.TyreCompound.FrontLeft.Length == 0
                 ? names.CarName : $"{names.CarName} · {names.TyreCompound.FrontLeft}",
             _ => "No car loaded yet"
