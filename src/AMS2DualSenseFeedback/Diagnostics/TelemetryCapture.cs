@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.Channels;
 using AMS2DualSenseFeedback.Haptics;
 using AMS2DualSenseFeedback.Hardware.DualSense;
+using AMS2DualSenseFeedback.Settings;
 using AMS2DualSenseFeedback.Telemetry;
 
 namespace AMS2DualSenseFeedback.Diagnostics;
@@ -71,6 +72,13 @@ internal sealed class TelemetryCapture
         ("output_right", r => Text(r.Output.RightActuator)),
         .. Trigger("left_trigger", f => f.LeftTrigger),
         .. Trigger("right_trigger", f => f.RightTrigger),
+        ("slip_active", r => r.Slip is { Active: true } ? "1" : "0"),
+        ("combined_slip", r => Number(r.Slip?.CombinedSlip ?? 0)),
+        ("slip_scale", r => Number(r.Slip?.SlipScale ?? 0)),
+        ("drivetrain", r => (r.Slip?.Drivetrain ?? Drivetrain.Unknown).ToString()),
+        ("slip_type", r => r.Settings.SlipType.ToString()),
+        ("slip_strength", r => r.Settings.SlipStrength.ToString()),
+        ("slip_activation", r => r.Settings.SlipActivation.ToString()),
         ("capture_dropped", r => Text(r.Dropped))
     ];
 
@@ -106,7 +114,7 @@ internal sealed class TelemetryCapture
 
     // Called by the output thread only.
     public void TryWrite(TelemetrySnapshot telemetry, DrivingState driving, byte nativeLarge, byte nativeSmall,
-        in FeedbackFrame output)
+        in FeedbackFrame output, SlipReading? slip, AppSettings settings)
     {
         // Published just before this capture started.
         long at = telemetry.ObservedTimestamp;
@@ -117,7 +125,7 @@ internal sealed class TelemetryCapture
             Interlocked.Add(ref _recordedTicks, _previousAt == 0 ? 0 : at - _previousAt);
         _previousAt = at;
         var row = new Row(telemetry, driving, (at - _startedAt) / (double)Stopwatch.Frequency, delta,
-            nativeLarge, nativeSmall, output, _dropped);
+            nativeLarge, nativeSmall, output, slip, settings, _dropped);
         if (!_pending.Writer.TryWrite(row))
             _dropped++;
     }
@@ -202,5 +210,5 @@ internal sealed class TelemetryCapture
     ];
 
     private sealed record Row(TelemetrySnapshot T, DrivingState Driving, double Seconds, double DeltaMilliseconds,
-        byte NativeLarge, byte NativeSmall, FeedbackFrame Output, long Dropped);
+        byte NativeLarge, byte NativeSmall, FeedbackFrame Output, SlipReading? Slip, AppSettings Settings, long Dropped);
 }

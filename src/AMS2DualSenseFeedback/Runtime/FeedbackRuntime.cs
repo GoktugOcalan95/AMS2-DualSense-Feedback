@@ -18,6 +18,7 @@ internal sealed record RuntimeStatus(
     uint? UnsupportedVersion,
     DrivingState Driving,
     TelemetrySnapshot? Telemetry,
+    SlipReading? Slip,
     Exception? Failure);
 
 // Owns the telemetry and output threads. Both keep running and reconnect on
@@ -66,7 +67,7 @@ internal sealed class FeedbackRuntime : IDisposable
         TelemetrySnapshot? latest = _latest;
         return new RuntimeStatus(_controller, _conflictingApp, _gameRunning, _gameLoading, _sharedMemoryFound,
             _unsupportedVersion is >= 0 and int version ? (uint)version : null,
-            DrivingStates.Classify(latest, Stopwatch.GetTimestamp()), latest, _failure);
+            DrivingStates.Classify(latest, Stopwatch.GetTimestamp()), latest, _engine.Slip, _failure);
     }
 
     private void Guard(Action loop)
@@ -157,13 +158,15 @@ internal sealed class FeedbackRuntime : IDisposable
                 long now = Stopwatch.GetTimestamp();
                 TelemetrySnapshot? snapshot = _latest;
                 DrivingState driving = DrivingStates.Classify(snapshot, now);
+                AppSettings settings = _settings();
                 byte nativeLarge = bridge?.LargeMotor ?? 0;
                 byte nativeSmall = bridge?.SmallMotor ?? 0;
-                FeedbackFrame frame = _engine.Compute(now, _settings(), driving, nativeLarge, nativeSmall);
+                FeedbackFrame frame = _engine.Compute(now, settings, driving, snapshot, nativeLarge, nativeSmall,
+                    bridge?.RightTrigger ?? 0);
 
                 if (snapshot is not null && snapshot != captured)
                 {
-                    _capture()?.TryWrite(snapshot, driving, nativeLarge, nativeSmall, frame);
+                    _capture()?.TryWrite(snapshot, driving, nativeLarge, nativeSmall, frame, _engine.Slip, settings);
                     captured = snapshot;
                 }
 

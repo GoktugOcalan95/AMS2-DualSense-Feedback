@@ -35,6 +35,31 @@ internal readonly record struct TriggerEffect(
             (byte)(packed >> 24));
     }
 
+    // A pulse of one amplitude (1-8) from a travel zone (0-9) to the end, light
+    // in between.
+    public static TriggerEffect Vibration(byte position, byte amplitude, byte frequency)
+    {
+        ushort active = 0;
+        uint packed = 0;
+        for (int index = position; index < 10; index++)
+        {
+            active |= (ushort)(1 << index);
+            packed |= (uint)(amplitude - 1) << (index * 3);
+        }
+        return new TriggerEffect(
+            0x26,
+            (byte)active,
+            (byte)(active >> 8),
+            (byte)packed,
+            (byte)(packed >> 8),
+            (byte)(packed >> 16),
+            (byte)(packed >> 24),
+            P8: frequency);
+    }
+
+    // Not an official mode. In hand it is a stiff wall with a buzz in it.
+    public static TriggerEffect SimpleVibration(byte frequency, byte amplitude) => new(0x06, frequency, amplitude);
+
     public void WriteTo(Span<byte> destination)
     {
         destination[0] = Mode;

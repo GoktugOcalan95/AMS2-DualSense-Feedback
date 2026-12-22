@@ -9,7 +9,7 @@ internal sealed record DualSenseDeviceInfo(
     ushort InputReportLength,
     ushort OutputReportLength);
 
-// Output side of a USB DualSense: motors and adaptive triggers.
+// Output side of a USB DualSense: motors, adaptive triggers and lightbar.
 internal sealed class DualSenseHidDevice : IDisposable
 {
     private const ushort SonyVendorId = 0x054C;

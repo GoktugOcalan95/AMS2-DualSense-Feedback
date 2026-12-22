@@ -3,7 +3,10 @@ using AMS2DualSenseFeedback.Telemetry;
 
 namespace AMS2DualSenseFeedback.Haptics;
 
-internal enum PreviewEffect { None, BrakeResistance, ThrottleResistance, GameVibration, QuietThreshold }
+internal enum PreviewEffect
+{
+    None, BrakeResistance, ThrottleResistance, SlipFeedback, GameVibration, QuietThreshold, Lightbar
+}
 
 // A timed test of one effect, started from another thread and played by the
 // output thread. It never starts, and always stops, while the user is driving.
@@ -60,6 +63,7 @@ internal sealed class EffectPreview
     {
         PreviewEffect.GameVibration => 1.5,
         PreviewEffect.QuietThreshold => 2.5,
+        PreviewEffect.Lightbar => 4,
         _ => 10
     };
 }

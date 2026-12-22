@@ -72,13 +72,35 @@
                 <TextBlock x:Name="PauseToTest" HorizontalAlignment="Right" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}"
                            Text="Pause to test" />
             </Grid>
-            <ui:SliderRow x:Name="BrakeRow" Margin="0,0,0,19" Hint="L2" Title="Brake resistance" />
-            <ui:SliderRow x:Name="ThrottleRow" Margin="0,0,0,18" Hint="R2" Title="Throttle resistance" />
+            <ui:SettingRow x:Name="BrakeRow" Margin="0,0,0,19" Hint="L2" Title="Brake resistance" />
+            <ui:SettingRow x:Name="ThrottleRow" Margin="0,0,0,19" Hint="R2" Title="Throttle resistance" />
+            <ui:SettingRow x:Name="SlipTypeRow" Margin="0,0,0,19" Hint="R2 warns you when the tyres slide" Title="Slip feedback type" />
+            <ui:SettingRow x:Name="SlipStrengthRow" Margin="0,0,0,19" HasTest="False" Hint="How strong the pulse or wall is"
+                           Title="Slip feedback strength" />
+            <ui:SettingRow x:Name="SlipActivationRow" Margin="0,0,0,18" HasTest="False" Hint="How early the warning comes"
+                           Title="Slip feedback activation" />
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Vibrations" />
-            <ui:SliderRow x:Name="VibrationRow" Margin="0,0,0,19" Hint="Strength of AMS 2’s own rumble" Title="Game vibration" />
-            <ui:SliderRow x:Name="QuietRow" Margin="0,0,0,18" Hint="Mutes rumble weaker than this" Title="Quiet threshold" />
+            <ui:SettingRow x:Name="VibrationRow" Margin="0,0,0,19" Hint="Strength of AMS 2’s own rumble" Title="Game vibration" />
+            <ui:SettingRow x:Name="QuietRow" Margin="0,0,0,18" Hint="Mutes rumble weaker than this" Title="Quiet threshold" />
+
+            <Border Style="{StaticResource Divider}" />
+            <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Lightbar" />
+            <ui:SettingRow x:Name="LightbarRow" Title="Mode" />
+            <ItemsControl x:Name="LightbarLegend" Height="17" Margin="218,7,0,13" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,14,0" Orientation="Horizontal">
+                            <Border Width="18" Height="8" Margin="0,1,6,0" Background="{Binding Brush}" CornerRadius="2" />
+                            <TextBlock FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" Text="{Binding Meaning}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,9" Style="{StaticResource Text.Section}" Text="Tools" />

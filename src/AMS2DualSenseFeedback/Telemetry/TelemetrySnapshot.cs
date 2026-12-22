@@ -41,6 +41,8 @@ internal sealed class TelemetrySnapshot
     public Wheels<float> SuspensionTravel { get; init; }
     public Wheels<float> SuspensionVelocity { get; init; }
     public uint CarFlags { get; init; }
+    // The game sets this bit only while TC cuts the throttle.
+    public bool TractionControlActive => (CarFlags & (1 << 6)) != 0;
     public bool AntiLockActive { get; init; }
     public int AntiLockSetting { get; init; }
     public int TractionControlSetting { get; init; }

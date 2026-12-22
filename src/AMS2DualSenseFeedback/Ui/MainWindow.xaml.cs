@@ -40,23 +40,37 @@ internal sealed partial class MainWindow : Window
         _preview = preview;
         InitializeComponent();
 
-        BrakeRow.Configure((int)PedalPreset.Hardest, step: 1, largeStep: 1, showStops: true);
-        ThrottleRow.Configure((int)PedalPreset.Hardest, step: 1, largeStep: 1, showStops: true);
-        VibrationRow.Configure(AppSettings.MaxGameVibrationPercent, step: 5, largeStep: 10);
+        BrakeRow.ConfigureSlider((int)PedalPreset.Hardest, step: 1, largeStep: 1, showStops: true);
+        ThrottleRow.ConfigureSlider((int)PedalPreset.Hardest, step: 1, largeStep: 1, showStops: true);
+        SlipTypeRow.ConfigureChoices(Enum.GetNames<SlipType>());
+        SlipStrengthRow.ConfigureChoices(Enum.GetNames<SlipStrength>());
+        SlipActivationRow.ConfigureSlider((int)SlipActivation.Latest, step: 1, largeStep: 1, showStops: true);
+        VibrationRow.ConfigureSlider(AppSettings.MaxGameVibrationPercent, step: 5, largeStep: 10);
         VibrationRow.SetKeyboardStep(1);
-        QuietRow.Configure(AppSettings.MaxQuietThresholdPercent, step: 0.5, largeStep: 1);
+        QuietRow.ConfigureSlider(AppSettings.MaxQuietThresholdPercent, step: 0.5, largeStep: 1);
+        LightbarRow.ConfigureChoices(["Off", "RPM", "TC", "ABS", "TC + ABS"], [46, 54, 46, 47, 85]);
+        LightbarRow.HideHelp();
         BrakeRow.Value = (int)settings.BrakeResistance;
         ThrottleRow.Value = (int)settings.ThrottleResistance;
+        SlipTypeRow.Value = (int)settings.SlipType;
+        SlipStrengthRow.Value = (int)settings.SlipStrength;
+        SlipActivationRow.Value = (int)settings.SlipActivation;
         VibrationRow.Value = settings.GameVibrationPercent;
         QuietRow.Value = settings.QuietThresholdPercent;
+        LightbarRow.Value = (int)settings.Lightbar;
         ShowSettings();
 
-        foreach (SliderRow row in new[] { BrakeRow, ThrottleRow, VibrationRow, QuietRow })
-            row.ValueChanged += ReadSliders;
+        foreach (SettingRow row in new[]
+                 {
+                     BrakeRow, ThrottleRow, SlipTypeRow, SlipStrengthRow, SlipActivationRow, VibrationRow, QuietRow, LightbarRow
+                 })
+            row.ValueChanged += ReadRows;
         BrakeRow.TestClicked += () => ToggleTest(PreviewEffect.BrakeResistance);
         ThrottleRow.TestClicked += () => ToggleTest(PreviewEffect.ThrottleResistance);
+        SlipTypeRow.TestClicked += () => ToggleTest(PreviewEffect.SlipFeedback);
         VibrationRow.TestClicked += () => ToggleTest(PreviewEffect.GameVibration);
         QuietRow.TestClicked += () => ToggleTest(PreviewEffect.QuietThreshold);
+        LightbarRow.TestClicked += () => ToggleTest(PreviewEffect.Lightbar);
         _timer.Tick += (_, _) => Refresh();
     }
 
@@ -76,7 +90,7 @@ internal sealed partial class MainWindow : Window
         if (_capture is { Failure: not null })
             StopCapture();
 
-        StatusView view = StatusView.From(_getStatus());
+        StatusView view = StatusView.From(_getStatus(), _settings.SlipType != SlipType.Off);
         ControllerText.Text = view.Controller;
         ControllerDot.Fill = DotBrush(view.ControllerDot);
         GameText.Text = view.Game;
@@ -110,9 +124,12 @@ internal sealed partial class MainWindow : Window
             Countdown(PreviewEffect.BrakeResistance, "Squeeze L2"));
         ThrottleRow.ShowTest(canTest && _settings.ThrottleResistance != PedalPreset.Off,
             Countdown(PreviewEffect.ThrottleResistance, "Squeeze R2"));
+        SlipTypeRow.ShowTest(canTest && _settings.SlipType != SlipType.Off,
+            Countdown(PreviewEffect.SlipFeedback, "Squeeze R2 past 60%"));
         VibrationRow.ShowTest(canTest && vibrates, Countdown(PreviewEffect.GameVibration, "Feel the grips"));
         // The threshold comes after the multiplier, so without vibration there is nothing to feel.
         QuietRow.ShowTest(canTest && vibrates, Countdown(PreviewEffect.QuietThreshold, "Rises until you feel it"));
+        LightbarRow.ShowTest(canTest && _settings.Lightbar != LightbarMode.Off, Countdown(PreviewEffect.Lightbar, "Watch the lightbar"));
 
         string? Countdown(PreviewEffect effect, string instruction)
             => active == effect ? $"{instruction} · {Math.Ceiling(secondsLeft)} s left" : null;
@@ -126,14 +143,18 @@ internal sealed partial class MainWindow : Window
         Refresh();
     }
 
-    private void ReadSliders()
+    private void ReadRows()
     {
         AppSettings settings = _settings with
         {
             BrakeResistance = (PedalPreset)(int)Math.Round(BrakeRow.Value),
             ThrottleResistance = (PedalPreset)(int)Math.Round(ThrottleRow.Value),
+            SlipType = (SlipType)(int)SlipTypeRow.Value,
+            SlipStrength = (SlipStrength)(int)SlipStrengthRow.Value,
+            SlipActivation = (SlipActivation)(int)Math.Round(SlipActivationRow.Value),
             GameVibrationPercent = (int)Math.Round(VibrationRow.Value),
-            QuietThresholdPercent = QuietRow.Value
+            QuietThresholdPercent = QuietRow.Value,
+            Lightbar = (LightbarMode)(int)LightbarRow.Value
         };
         if (settings == _settings) return;
         _settings = settings;
@@ -149,6 +170,7 @@ internal sealed partial class MainWindow : Window
             PedalResistance.BrakeZones(settings.BrakeResistance).ToArray());
         ThrottleRow.ShowValue(settings.ThrottleResistance.ToString(), "How hard R2 pushes back through its travel.",
             PedalResistance.ThrottleZones(settings.ThrottleResistance).ToArray());
+        ShowSlipSettings(settings);
         VibrationRow.ShowValue(settings.GameVibrationPercent == 0 ? "Off" : $"{settings.GameVibrationPercent}%",
             "How strongly the controller plays AMS 2’s own rumble. 100% leaves it unchanged, 200% doubles it. " +
             "The arrow keys change it by 1%.");
@@ -159,8 +181,61 @@ internal sealed partial class MainWindow : Window
                 : $"Rumble below {Percent(settings.QuietThresholdPercent)} is silent, and from " +
                   $"{Percent(settings.QuietThresholdPercent * 1.5, "0.0#")} it plays in full."));
 
+        LightbarLegend.ItemsSource = Legend(settings.Lightbar)
+            .Select(entry => new
+            {
+                Brush = new SolidColorBrush(Color.FromRgb(entry.Color.Red, entry.Color.Green, entry.Color.Blue)),
+                entry.Meaning
+            }).ToArray();
+
         static string Percent(double value, string format = "0.0")
             => value.ToString(format, CultureInfo.InvariantCulture) + "%";
+    }
+
+    private void ShowSlipSettings(AppSettings settings)
+    {
+        string limit = SlipFeedback.Limit(settings.SlipActivation).ToString("0.00", CultureInfo.InvariantCulture);
+        SlipTypeRow.ShowHelp(
+            "How R2 warns you when the driven tyres slide past their grip limit. It works with TC on or off.\n\n" +
+            "Pulse: R2 goes light and pulses, with a short tick in both grips as it starts.\n" +
+            "Wall: R2 pushes back with a stiff buzz.");
+        SlipStrengthRow.ShowHelp(
+            $"Pulse: force {Each(SlipFeedback.PulseAmplitude)} of 8 at Low, Medium and High. The grip tick grows with it.\n" +
+            $"Wall: buzzes at {Each(SlipFeedback.WallFrequency)} Hz. The slower it buzzes, the harder it pushes back.");
+        SlipActivationRow.ShowValue(settings.SlipActivation.ToString(), settings.SlipActivation switch
+        {
+            SlipActivation.Earliest => "Warns well before a slide develops. Also suits driving without TC.",
+            SlipActivation.Earlier => "Warns a little sooner than Early.",
+            SlipActivation.Early => "Warns a little sooner than Standard.",
+            SlipActivation.Standard => "A balanced warning at the grip limit.",
+            SlipActivation.Late => "Reacts less to small slips, so the warning is shorter.",
+            SlipActivation.Later => "Ignores small slips, and still warns fully on big slides.",
+            _ => "Warns only on clear slides, with little time before TC steps in."
+        } + $"\n\n{settings.SlipActivation}: {limit}× the normal slip limit. " +
+            "The app learns that limit for each car while you drive.");
+        SlipStrengthRow.SetAvailable(settings.SlipType != SlipType.Off);
+        SlipActivationRow.SetAvailable(settings.SlipType != SlipType.Off);
+
+        static string Each(Func<SlipStrength, byte> value)
+            => $"{value(SlipStrength.Low)}, {value(SlipStrength.Medium)} and {value(SlipStrength.High)}";
+    }
+
+    private static (LightColor Color, string Meaning)[] Legend(LightbarMode mode)
+    {
+        (LightColor, string) tc = (Lightbar.Tc, "TC cuts power"), abs = (Lightbar.Abs, "ABS works");
+        return mode switch
+        {
+            LightbarMode.Rpm =>
+            [
+                (Lightbar.Approaching, $"{Lightbar.ApproachingAt * 100:0}%"),
+                (Lightbar.High, $"{Lightbar.HighAt * 100:0}%"),
+                (Lightbar.Shift, $"{Lightbar.ShiftAt * 100:0}% of max RPM, flashing")
+            ],
+            LightbarMode.Tc => [tc],
+            LightbarMode.Abs => [abs],
+            LightbarMode.TcAndAbs => [tc, abs],
+            _ => []
+        };
     }
 
     private void SaveSettings()

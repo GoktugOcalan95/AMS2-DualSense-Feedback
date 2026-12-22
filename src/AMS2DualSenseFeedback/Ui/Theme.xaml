@@ -10,6 +10,8 @@
     <SolidColorBrush x:Key="Brush.Divider" Color="#34393E" />
     <SolidColorBrush x:Key="Brush.Track" Color="#4B5259" />
     <SolidColorBrush x:Key="Brush.Button" Color="#2E3338" />
+    <SolidColorBrush x:Key="Brush.Segments" Color="#2A2E32" />
+    <SolidColorBrush x:Key="Brush.Selected" Color="#E4E7EA" />
     <SolidColorBrush x:Key="Brush.Badge" Color="#3A4046" />
     <SolidColorBrush x:Key="Brush.Accent" Color="#4C8DFF" />
     <SolidColorBrush x:Key="Brush.Curve" Color="#6BA1FF" />
@@ -126,6 +128,50 @@
                 <Setter Property="Foreground" Value="{StaticResource Brush.Window}" />
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Segment" TargetType="ListBoxItem">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Face" Background="Transparent" CornerRadius="6">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{StaticResource Brush.Selected}" />
+                            <Setter Property="Foreground" Value="{StaticResource Brush.Window}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Segments" TargetType="ListBox">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource Segment}" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <Border Padding="3,4" Background="{StaticResource Brush.Segments}" CornerRadius="8">
+                        <ItemsPresenter />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- The outer margin leaves room for the shadow; the offsets cancel it. -->
