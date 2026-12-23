@@ -158,6 +158,26 @@ internal static class SlipWallChecks
             Assert(engaged, "rear wheel scales stayed locked to the burnout");
         });
 
+        check("Slip wall: a rear-wheel drive car mistaken for all-wheel drive is corrected, a real one isn't", () =>
+        {
+            Drivetrain After(float front)
+            {
+                var wall = new KinematicSlipWall(SlipPrior.Slick);
+                double time = 1;
+                void Run(double seconds, SlipWallInput input)
+                { for (double end = time + seconds; time < end;) wall.Update(input, time += Frame); }
+                // Slow pit driving leaves the front wheel sizes 1.2% off.
+                Run(1, Car(0, 0, front: -0.012f, gas: 0.1f));
+                Run(0.5, Car(0.05f, 0.05f, front: front));
+                Assert(wall.Drivetrain == Drivetrain.All, "setup did not mistake it");
+                Run(1, Car(0, 0, gas: 0.1f));
+                Run(1, Car(0.05f, 0.05f, front: front));
+                return wall.Drivetrain;
+            }
+            Assert(After(front: 0f) == Drivetrain.Rear, "stayed all-wheel drive");
+            Assert(After(front: 0.02f) == Drivetrain.All, "a real all-wheel drive car was changed");
+        });
+
         check("Slip wall: a negative track width is learned, so a clean corner reads no slip", () =>
         {
             // AMS 2 and ACC sign: left wheels at v + halfTrack * yaw, halfTrack -0.8 m. Lateral

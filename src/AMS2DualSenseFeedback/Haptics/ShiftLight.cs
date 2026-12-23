@@ -3,22 +3,19 @@ using AMS2DualSenseFeedback.Telemetry;
 
 namespace AMS2DualSenseFeedback.Haptics;
 
-// Decides when to ask for an upshift: just before the RPM where the next gear
+// Decides when to ask for an upshift: at the RPM where the next gear
 // starts pulling at least as hard. It learns that point for each gear from the
 // engine's full-throttle torque and the gear ratios. RPM is handled as a share of
 // the car's maximum.
 internal sealed class ShiftLight
 {
     // Until a gear is learned.
-    private const float DefaultPoint = 0.96f;
+    private const float DefaultPoint = 0.97f;
     // The engine cuts out at its maximum RPM, which the reported torque doesn't show.
-    private const float LatestPoint = 0.985f;
+    private const float LatestPoint = 0.99f;
     // An engine that still pulls harder here should be revved to the latest point.
     private const float TopSeen = 0.97f;
 
-    // Time to react, turned into RPM by how fast it climbs. The limit is for wheelspin.
-    private const float LeadSeconds = 0.3f, MaxLead = 0.04f;
-    private const float ClimbSmoothingSeconds = 0.12f;
     // Once lit it stays on this far below the point, so it doesn't flicker when the
     // RPM hovers or the wheels spin.
     private const float Release = 0.06f;
@@ -42,7 +39,6 @@ internal sealed class ShiftLight
     private TelemetrySnapshot? _previous;
     private int _gear;
     private long _gearSince;
-    private float _climb;
     private bool _lit;
 
     // The learned shift point of the current gear, if there is one.
@@ -67,13 +63,7 @@ internal sealed class ShiftLight
         {
             _gear = t.Gear;
             _gearSince = t.ObservedTimestamp;
-            _climb = 0;
             _lit = false;
-        }
-        else if (Seconds(t.ObservedTimestamp - previous.ObservedTimestamp) is > 0 and var elapsed)
-        {
-            float climb = (t.Rpm - previous.Rpm) / t.MaxRpm / elapsed;
-            _climb += (climb - _climb) * Math.Min(1f, elapsed / ClimbSmoothingSeconds);
         }
 
         Learn(t, drivetrain);
@@ -94,8 +84,7 @@ internal sealed class ShiftLight
         if (_lit)
             return rpm >= point - Release && t.UnfilteredThrottle >= ThrottleEnd;
 
-        float lead = learned is null ? 0f : Math.Clamp(_climb * LeadSeconds, 0f, MaxLead);
-        return rpm + lead >= point && t.UnfilteredThrottle >= ThrottleStart
+        return rpm >= point && t.UnfilteredThrottle >= ThrottleStart
             && Seconds(t.ObservedTimestamp - _gearSince) >= AfterShiftSeconds;
     }
 

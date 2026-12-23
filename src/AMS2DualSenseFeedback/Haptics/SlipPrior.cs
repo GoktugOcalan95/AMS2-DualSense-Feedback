@@ -7,8 +7,8 @@ namespace AMS2DualSenseFeedback.Haptics;
 internal readonly record struct SlipPrior(float Kappa, float Alpha)
 {
     public static readonly SlipPrior Slick = new(0.08f, 0.08f);
-    public static readonly SlipPrior Road = new(0.11f, 0.12f);
-    public static readonly SlipPrior Vintage = new(0.15f, 0.18f);
+    public static readonly SlipPrior Road = new(0.09f, 0.10f);
+    public static readonly SlipPrior Vintage = new(0.08f, 0.10f);
     public static readonly SlipPrior Wet = new(0.07f, 0.07f);
     public static readonly SlipPrior Dirt = new(0.22f, 0.22f);
 

@@ -19,8 +19,8 @@ with a new car, tyre type or session.
 
 The **lightbar** has three lights you can switch on separately. If several apply at once, the first in this list wins:
 
-- **Optimal Shift Light** (blue): comes on just before the best moment to shift up. The app learns it for each gear from the
-  engine's torque, and starts over with a new car. Until a gear is learned, the light comes on at 96% of max RPM.
+- **Optimal Shift Light** (blue): comes on at the best moment to shift up. The app learns it for each gear from the
+  engine's torque, and starts over with a new car. Until a gear is learned, the light comes on at 97% of max RPM.
 - **ABS Active Light** (red): ABS works.
 - **TC Active Light** (yellow): TC cuts power.
 

@@ -372,7 +372,9 @@ internal sealed class KinematicSlipWall
         }
 
         // 1d: drivetrain from which axle slips under straight acceleration.
-        if (Drivetrain == Drivetrain.Unknown && scalesReady && forward && !blanked &&
+        // All-wheel drive stays open to correction: wheel sizes learned at pit speed can be
+        // 1% off, enough to make an undriven axle look driven in the first corner.
+        if (Drivetrain is Drivetrain.Unknown or Drivetrain.All && scalesReady && forward && !blanked &&
             vf > 15f && MathF.Abs(yaw) < 0.10f && gas > 0.50f && brake < 0.02f)
         {
             _frontDrive[_driveCount] = 0.5f * (kappa[0] + kappa[1]);
@@ -385,7 +387,13 @@ internal sealed class KinematicSlipWall
                 // undriven wheels look driven; only trust AWD on EMA scales.
                 bool emaScales = _zeroTorqueSamples[0] >= 3 && _zeroTorqueSamples[1] >= 3 &&
                     _zeroTorqueSamples[2] >= 3 && _zeroTorqueSamples[3] >= 3;
-                if (front > 0.008f && rear > 0.008f) Drivetrain = emaScales ? Drivetrain.All : Drivetrain.Unknown;
+                if (Drivetrain == Drivetrain.All)
+                {
+                    // Only a clear case counts: one axle slips a lot, the other not at all.
+                    if (rear > 0.030f && front < 0.005f) Drivetrain = Drivetrain.Rear;
+                    else if (front > 0.030f && rear < 0.005f) Drivetrain = Drivetrain.Front;
+                }
+                else if (front > 0.008f && rear > 0.008f) Drivetrain = emaScales ? Drivetrain.All : Drivetrain.Unknown;
                 else if (rear - front > 0.008f) Drivetrain = Drivetrain.Rear;
                 else if (front - rear > 0.008f) Drivetrain = Drivetrain.Front;
                 _driveCount = 0;

@@ -182,18 +182,17 @@ Check("The shift light learns each gear's best shift point, never past the limit
     // Torque falls evenly to zero at 12600 rpm, and the next gear drops the RPM to 80%.
     // Both gears then pull equally at 12600 / (1 + 0.8) = 7000.
     var falling = new ShiftDrive(rpm => (12600 - rpm) / 20);
-    Assert(Math.Abs(falling.LitAt(gear: 2) - 7680) <= 20, "not at 96% before learning");
+    Assert(Math.Abs(falling.LitAt(gear: 2) - 7760) <= 20, "not at 97% before learning");
     falling.Learn();
-    // The RPM climbs by 1000 a second, so 0.3 s ahead is 300.
-    Assert(Math.Abs(falling.LitAt(gear: 2) - 6700) <= 60, $"lit at {falling.LitAt(gear: 2)}, not 0.3 s before 7000");
+    Assert(Math.Abs(falling.LitAt(gear: 2) - 7000) <= 60, $"lit at {falling.LitAt(gear: 2)}, not at 7000");
     Assert(Math.Abs(falling.Engine.ShiftRpm!.Value - 7000) <= 60, $"learned {falling.Engine.ShiftRpm}");
     Assert(float.IsNaN(falling.LitAt(gear: 3)), "asked for a shift in top gear");
 
     var pulling = new ShiftDrive(_ => 300);
     pulling.Learn();
-    Assert(Math.Abs(pulling.LitAt(gear: 2) - 7580) <= 20, "not 0.3 s before 98.5% with an engine that pulls to the top");
+    Assert(Math.Abs(pulling.LitAt(gear: 2) - 7920) <= 20, "not at 99% with an engine that pulls to the top");
     pulling.Car = "Other car";
-    Assert(Math.Abs(pulling.LitAt(gear: 2) - 7680) <= 20, "kept across a car change");
+    Assert(Math.Abs(pulling.LitAt(gear: 2) - 7760) <= 20, "kept across a car change");
 });
 
 Check("The shift light doesn't flicker, and the lightbar shows shift before ABS before TC", () =>
@@ -206,23 +205,23 @@ Check("The shift light doesn't flicker, and the lightbar shows shift before ABS 
 
     FeedbackEngine engine = Engine();
     Light(engine, 1, shift, 6000);
-    Assert(Light(engine, 1.2, shift, 7700) == blue && Light(engine, 1.3, shift, 7400) == blue, "flickered just below the shift point");
+    Assert(Light(engine, 1.2, shift, 7800) == blue && Light(engine, 1.3, shift, 7400) == blue, "flickered just below the shift point");
     // Upshifts as AMS 2 reports them: neutral, a wrong gear for one update, then the
     // new gear. Some cars go straight to the new gear.
     Assert(Light(engine, 1.4, shift, 7900, gear: 0) == dark, "still lit during the shift");
-    Assert(Light(engine, 1.47, shift, 7800, gear: 2) == dark, "lit again by the wrong gear");
-    Assert(Light(engine, 1.48, shift, 7700, gear: 4) == dark && Light(engine, 1.7, shift, 7700, gear: 4) == blue, "next gear");
-    Assert(Light(engine, 1.8, shift, 7700, gear: 5) == dark, "still lit after a shift without neutral");
-    Assert(Light(engine, 2, shift, 7700, gear: 5) == blue && Light(engine, 2.1, shift, 7700, gear: 5, throttle: 0) == dark, "lift");
+    Assert(Light(engine, 1.47, shift, 7850, gear: 2) == dark, "lit again by the wrong gear");
+    Assert(Light(engine, 1.48, shift, 7800, gear: 4) == dark && Light(engine, 1.7, shift, 7800, gear: 4) == blue, "next gear");
+    Assert(Light(engine, 1.8, shift, 7800, gear: 5) == dark, "still lit after a shift without neutral");
+    Assert(Light(engine, 2, shift, 7800, gear: 5) == blue && Light(engine, 2.1, shift, 7800, gear: 5, throttle: 0) == dark, "lift");
 
     engine = Engine();
     Light(engine, 1, all, 6000);
     Assert(Light(engine, 1.2, all, 7000, flags: tc) == yellow, "TC");
     Assert(Light(engine, 1.25, all, 7000, flags: tc, abs: true) == red, "ABS over TC");
-    Assert(Light(engine, 1.26, all, 7700, flags: tc, abs: true) == blue, "shift over both");
-    Assert(Light(engine, 1.39, aids, 7700) == red && Light(engine, 1.45, aids, 7700) == dark, "hold");
-    Assert(Light(engine, 2, aids with { AbsLight = false }, 7700, abs: true) == dark
-        && Light(engine, 3, aids with { TcLight = false }, 7700, flags: tc) == dark, "showed a light that is switched off");
+    Assert(Light(engine, 1.26, all, 7800, flags: tc, abs: true) == blue, "shift over both");
+    Assert(Light(engine, 1.39, aids, 7800) == red && Light(engine, 1.45, aids, 7800) == dark, "hold");
+    Assert(Light(engine, 2, aids with { AbsLight = false }, 7800, abs: true) == dark
+        && Light(engine, 3, aids with { TcLight = false }, 7800, flags: tc) == dark, "showed a light that is switched off");
 
     var report = new byte[DualSenseReportBuilder.UsbReportLength];
     DualSenseReportBuilder.BuildUsb(FeedbackFrame.Off with { Light = new(1, 2, 3) }, report, initializeLights: false);

@@ -192,9 +192,9 @@ internal sealed partial class MainWindow : Window
                   $"{Percent(settings.QuietThresholdPercent * 1.5, "0.0#")} it plays in full."));
 
         ShiftLightRow.ShowHelp(
-            "Comes on about 0.3 s before the best moment to shift up, which is when the next gear starts pulling harder.\n\n" +
+            "Comes on at the best moment to shift up, which is when the next gear starts pulling harder.\n\n" +
             "The app learns that moment for each gear from the engine’s torque, within seconds of full throttle. " +
-            "Until then the light comes on at 96% of max RPM. It wins over the other two lights.");
+            "Until then the light comes on at 97% of max RPM. It wins over the other two lights.");
         TcLightRow.ShowHelp("Lights up whenever traction control cuts power.");
         AbsLightRow.ShowHelp("Lights up whenever ABS works. It wins over the TC light.");
 
