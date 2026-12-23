@@ -3,35 +3,35 @@ using AMS2DualSenseFeedback.Settings;
 
 namespace AMS2DualSenseFeedback.Haptics;
 
-// Hand-picked curves: the hardware only has eight whole force levels, so every
-// preset has to differ in actual levels. Standard matches the ACC app's 50.
+// One force for the whole pedal, updated as it moves. Tuned in hand; both
+// pedals use the same values.
 internal static class PedalResistance
 {
-    public static ReadOnlySpan<byte> BrakeZones(PedalPreset preset) => preset switch
+    // Out of 255, at a pedal travel of 0 to 1.
+    public static byte Force(ResistanceCurve curve, ResistanceStrength strength, float travel)
     {
-        PedalPreset.Lightest => [1, 1, 1, 1, 2, 2, 2, 2, 3, 3],
-        PedalPreset.Lighter => [1, 2, 2, 2, 3, 3, 3, 4, 4, 4],
-        PedalPreset.Light => [2, 3, 3, 4, 4, 5, 5, 6, 6, 6],
-        PedalPreset.Standard => [3, 4, 4, 5, 6, 6, 7, 7, 8, 8],
-        PedalPreset.Hard => [4, 5, 5, 6, 7, 7, 8, 8, 8, 8],
-        PedalPreset.Harder => [5, 6, 6, 7, 8, 8, 8, 8, 8, 8],
-        PedalPreset.Hardest => [6, 7, 8, 8, 8, 8, 8, 8, 8, 8],
-        _ => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    };
+        (int low, int high) = strength switch
+        {
+            ResistanceStrength.Lightest => (1, 15),
+            ResistanceStrength.Lighter => (1, 30),
+            ResistanceStrength.Standard => (10, 45),
+            ResistanceStrength.Heavier => (20, 55),
+            _ => (30, 65)
+        };
+        float level = curve switch
+        {
+            ResistanceCurve.Progressive => travel,
+            ResistanceCurve.Plateau => MathF.Min(1f, 2f * travel),
+            _ => 1f - MathF.Abs(2f * travel - 1f)
+        };
+        return curve switch
+        {
+            ResistanceCurve.Off => 0,
+            ResistanceCurve.Constant => (byte)Math.Max(1, 15 * (int)strength),
+            _ => (byte)MathF.Round(low + (high - low) * level)
+        };
+    }
 
-    public static ReadOnlySpan<byte> ThrottleZones(PedalPreset preset) => preset switch
-    {
-        PedalPreset.Lightest => [1, 1, 1, 1, 1, 1, 1, 1, 2, 2],
-        PedalPreset.Lighter => [1, 1, 1, 1, 2, 2, 2, 2, 2, 3],
-        PedalPreset.Light => [1, 1, 2, 2, 2, 2, 3, 3, 3, 4],
-        PedalPreset.Standard => [2, 2, 2, 3, 3, 3, 4, 4, 5, 5],
-        PedalPreset.Hard => [2, 3, 3, 4, 4, 4, 5, 5, 6, 6],
-        PedalPreset.Harder => [3, 4, 4, 5, 5, 6, 6, 7, 7, 7],
-        PedalPreset.Hardest => [4, 5, 5, 6, 6, 7, 7, 8, 8, 8],
-        _ => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    };
-
-    public static TriggerEffect Brake(PedalPreset preset) => TriggerEffect.FeedbackZones(BrakeZones(preset));
-
-    public static TriggerEffect Throttle(PedalPreset preset) => TriggerEffect.FeedbackZones(ThrottleZones(preset));
+    public static TriggerEffect Effect(ResistanceCurve curve, ResistanceStrength strength, byte position)
+        => curve == ResistanceCurve.Off ? TriggerEffect.Off : TriggerEffect.Resistance(Force(curve, strength, position / 255f));
 }

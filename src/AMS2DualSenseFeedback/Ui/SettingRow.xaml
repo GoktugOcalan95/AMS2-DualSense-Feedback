@@ -7,13 +7,13 @@
     Focusable="False">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="218" />
-            <ColumnDefinition Width="208" />
+            <ColumnDefinition Width="194" />
+            <ColumnDefinition Width="232" />
             <ColumnDefinition Width="76" />
             <ColumnDefinition Width="70" />
         </Grid.ColumnDefinitions>
 
-        <StackPanel x:Name="NamePanel" HorizontalAlignment="Left">
+        <StackPanel x:Name="NamePanel" HorizontalAlignment="Left" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold" />
                 <Control x:Name="Help" Margin="7,0,0,0" Style="{StaticResource HelpBadge}"
@@ -23,22 +23,16 @@
                             <StackPanel>
                                 <TextBlock x:Name="HelpBody" TextWrapping="Wrap" />
                                 <StackPanel x:Name="CurvePanel" Visibility="Collapsed">
-                                    <ItemsControl x:Name="CurveBars" Height="82" Margin="0,0,-5,0">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <StackPanel Margin="0,0,5,0" VerticalAlignment="Bottom">
-                                                    <TextBlock HorizontalAlignment="Center" FontSize="12" Text="{Binding Level}" />
-                                                    <Border Height="{Binding Height}" Background="{StaticResource Brush.Curve}" CornerRadius="1" />
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                    <Canvas x:Name="Curve" Height="80">
+                                        <Polygon x:Name="CurveArea" Fill="{StaticResource Brush.Curve}" Opacity="0.4" />
+                                        <Polyline x:Name="CurveLine" Stroke="{StaticResource Brush.Curve}" StrokeThickness="2" />
+                                        <TextBlock x:Name="CurveStart" Width="60" FontSize="12" />
+                                        <TextBlock x:Name="CurveMiddle" Width="60" FontSize="12" TextAlignment="Center" />
+                                        <TextBlock x:Name="CurveEnd" Width="60" FontSize="12" TextAlignment="Right" />
+                                    </Canvas>
                                     <Grid Margin="0,8,0,0" TextElement.FontSize="12" TextElement.Foreground="#C3C9CE">
                                         <TextBlock Text="Released" />
-                                        <TextBlock HorizontalAlignment="Center" Text="Force per travel zone, max 8" />
+                                        <TextBlock HorizontalAlignment="Center" Text="Force along the travel, out of 255" />
                                         <TextBlock HorizontalAlignment="Right" Text="Fully pressed" />
                                     </Grid>
                                 </StackPanel>
@@ -53,8 +47,8 @@
         <Canvas x:Name="Ticks" Grid.Column="1" Height="4" Margin="0,24,0,0" />
         <Slider x:Name="Slider" Grid.Column="1" Height="24" VerticalAlignment="Center" Style="{StaticResource Slider.Setting}" />
         <ListBox x:Name="Choices" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Segments}" Visibility="Collapsed" />
-        <CheckBox x:Name="Toggle" Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" Style="{StaticResource Switch}"
-                  Visibility="Collapsed" />
+        <UniformGrid x:Name="Toggles" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,-8,0" VerticalAlignment="Center" Rows="1"
+                     Visibility="Collapsed" />
         <TextBlock x:Name="ValueText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="14" />
         <Button x:Name="TestButton" Grid.Column="3" Width="56" Height="30" HorizontalAlignment="Right"
                 Click="TestButton_Click" Content="Test" Style="{StaticResource Button.Test}" />

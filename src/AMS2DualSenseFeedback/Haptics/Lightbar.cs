@@ -6,6 +6,8 @@ namespace AMS2DualSenseFeedback.Haptics;
 
 internal readonly record struct LightColor(byte Red, byte Green, byte Blue);
 
+internal enum LightKind { ShiftUp, Tc, Abs }
+
 // Picks the colour from the lights that are switched on: shift before ABS before TC.
 internal sealed class Lightbar
 {
@@ -15,6 +17,28 @@ internal sealed class Lightbar
 
     // Keeps a very short TC cut or ABS pulse visible.
     private static readonly long HoldTicks = (long)(0.150 * Stopwatch.Frequency);
+
+    public static LightColor Color(LightKind light) => light switch
+    {
+        LightKind.ShiftUp => Shift,
+        LightKind.Tc => Tc,
+        _ => Abs
+    };
+
+    // The lights that are switched on.
+    public static LightKind[] Chosen(AppSettings settings) =>
+    [
+        .. settings.ShiftLight ? [LightKind.ShiftUp] : Array.Empty<LightKind>(),
+        .. settings.TcLight ? [LightKind.Tc] : Array.Empty<LightKind>(),
+        .. settings.AbsLight ? [LightKind.Abs] : Array.Empty<LightKind>()
+    ];
+
+    // The test shows each chosen light in turn. Progress runs from 0 to 1.
+    public static LightKind? InTest(AppSettings settings, float progress)
+    {
+        LightKind[] chosen = Chosen(settings);
+        return chosen.Length == 0 ? null : chosen[Math.Min((int)(progress * chosen.Length), chosen.Length - 1)];
+    }
 
     private long _tcUntil;
     private long _absUntil;

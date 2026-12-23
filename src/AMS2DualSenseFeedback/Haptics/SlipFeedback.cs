@@ -1,19 +1,22 @@
 using System.Diagnostics;
-using AMS2DualSenseFeedback.Hardware.DualSense;
-using AMS2DualSenseFeedback.Settings;
 using AMS2DualSenseFeedback.Telemetry;
 
 namespace AMS2DualSenseFeedback.Haptics;
 
 internal sealed record SlipReading(bool Active, float CombinedSlip, float SlipScale, Drivetrain Drivetrain);
 
-// Feeds the slip detector, and defines what its warning feels like.
+internal sealed record BrakeReading(bool Active, BrakeSlipMode Mode, float FrontSlip, float RearSlip);
+
+// Feeds the slip detectors of both pedals. The brake uses the wheel sizes the
+// throttle's detector learns.
 internal sealed class SlipFeedback
 {
-    private const float TickSeconds = 0.130f;
+    // How much of the learned slip limit starts the throttle warning.
+    private const float ThrottleLimit = 1.05f;
     private const uint FormationLap = 4, Race = 5;
 
-    private readonly KinematicSlipWall _detector = new(SlipPrior.Slick);
+    private readonly KinematicSlipWall _throttle = new(SlipPrior.Slick);
+    private readonly BrakeSlipDetector _brake = new();
     private TelemetrySnapshot? _previous;
     private (SessionInfo, uint)? _learnedIn;
     // Read by the window too.
@@ -21,32 +24,37 @@ internal sealed class SlipFeedback
 
     // Null until a car has been driven.
     public SlipReading? Reading => _reading;
+    // Null unless the car is live.
+    public BrakeReading? Brake { get; private set; }
 
-    // Keeps learning whatever the settings are, so switching the warning on
-    // mid-session works at once.
-    public bool Update(long now, TelemetrySnapshot? telemetry, bool live, SlipActivation activation)
+    // Whether each pedal should warn. Keeps learning whatever the settings are,
+    // so switching a warning on mid-session works at once.
+    public (bool Throttle, bool Brake) Update(long now, TelemetrySnapshot? telemetry, bool live)
     {
         if (telemetry is null || telemetry.GameState == Ams2GameState.FrontEnd)
         {
             _learnedIn = null;
             _reading = null;
-            return false;
+            Brake = null;
+            return default;
         }
         if (!live)
         {
             if (_reading is { } last && last.CombinedSlip != 0)
                 _reading = last with { Active = false, CombinedSlip = 0 };
-            return false;
+            Brake = null;
+            return default;
         }
         if (telemetry != _previous)
         {
             _previous = telemetry;
-            Learn(telemetry, activation);
+            Detect(telemetry);
         }
-        return _detector.ActiveAt(Seconds(now));
+        double time = Seconds(now);
+        return (_throttle.ActiveAt(time), _brake.ActiveAt(time));
     }
 
-    private void Learn(TelemetrySnapshot t, SlipActivation activation)
+    private void Detect(TelemetrySnapshot t)
     {
         // The name is blank for a moment while a session loads or unloads.
         if (t.Session.CarName.Length != 0)
@@ -56,54 +64,19 @@ internal sealed class SlipFeedback
             if (_learnedIn != current)
             {
                 _learnedIn = current;
-                _detector.Reset(SlipPrior.For(t.Session, t.RainDensity));
+                _throttle.Reset(SlipPrior.For(t.Session, t.RainDensity));
+                _brake.Reset();
             }
         }
-        _detector.Update(new SlipWallInput(
+        double time = Seconds(t.ObservedTimestamp);
+        _throttle.Update(new SlipWallInput(
             t.SpeedMetersPerSecond * 3.6f, t.LocalVelocity.X, t.LocalVelocity.Z, t.AngularVelocity.Y,
             t.LocalAcceleration.Z / 9.81f,
             t.TyreRps.FrontLeft, t.TyreRps.FrontRight, t.TyreRps.RearLeft, t.TyreRps.RearRight,
-            t.Throttle, t.Brake, t.Gear), Seconds(t.ObservedTimestamp), Limit(activation));
-        _reading = new SlipReading(_detector.Active, _detector.CombinedSlip, _detector.SlipScale, _detector.Drivetrain);
-    }
-
-    // Scales how much slip starts the warning.
-    public static float Limit(SlipActivation activation) => (90 + 5 * (int)activation) / 100f;
-
-    public static byte PulseAmplitude(SlipStrength strength) => strength switch
-    {
-        SlipStrength.Low => 3,
-        SlipStrength.Medium => 4,
-        _ => 6
-    };
-
-    // On the wall a lower frequency pushes back harder; its amplitude made no
-    // difference in hand.
-    public static byte WallFrequency(SlipStrength strength) => strength switch
-    {
-        SlipStrength.Low => 130,
-        SlipStrength.Medium => 90,
-        _ => 50
-    };
-
-    public static TriggerEffect Trigger(SlipType type, SlipStrength strength) => type == SlipType.Pulse
-        ? TriggerEffect.Vibration(position: 2, PulseAmplitude(strength), frequency: 40)
-        : TriggerEffect.SimpleVibration(WallFrequency(strength), amplitude: 3);
-
-    // The short bump in both grips as a Pulse starts. A Wall has none: it
-    // clashed with the push.
-    public static (float Large, float Small) GripTick(SlipType type, SlipStrength strength, long age)
-    {
-        float left = 1f - (float)Seconds(age) / TickSeconds;
-        if (type != SlipType.Pulse || left <= 0f)
-            return default;
-        float level = MathF.Pow(left, 1.35f);
-        return strength switch
-        {
-            SlipStrength.Low => (0.18f * level, 0.23f * level),
-            SlipStrength.Medium => (0.25f * level, 0.32f * level),
-            _ => (0.32f * level, 0.40f * level)
-        };
+            t.Throttle, t.Brake, t.Gear), time, ThrottleLimit);
+        _reading = new SlipReading(_throttle.Active, _throttle.CombinedSlip, _throttle.SlipScale, _throttle.Drivetrain);
+        _brake.Update(t, time, _throttle.Calibration);
+        Brake = new BrakeReading(_brake.Active, _brake.Mode, _brake.FrontSlip, _brake.RearSlip);
     }
 
     private static double Seconds(long ticks) => ticks / (double)Stopwatch.Frequency;

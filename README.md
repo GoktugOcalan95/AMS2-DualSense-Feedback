@@ -1,6 +1,6 @@
 # AMS2 DualSense Feedback
 
-DualSense trigger resistance, slip feedback, vibration and lightbar for Automobilista 2 on Windows.
+DualSense trigger resistance, throttle and brake feedback, vibration and lightbar for Automobilista 2 on Windows.
 
 ## Setup
 
@@ -13,16 +13,22 @@ DualSense trigger resistance, slip feedback, vibration and lightbar for Automobi
 Changes apply at once and are saved to `AMS2DualSenseFeedback.settings.json` next to the EXE. Hover the `?` beside
 a setting for what it does, and press **Test** to feel it while the game is paused.
 
-**Slip feedback** warns you through R2 when the driven tyres slide past their grip limit, with TC on or off. It is off until you
-choose **Pulse** (R2 goes light and pulses) or **Wall** (R2 pushes back). It learns each car while you drive, and starts over
-with a new car, tyre type or session.
+Each pedal has a **resistance curve** (how the force changes as you press) and a **strength**.
+
+**Feedback** warns you through the pedal when easing off would help. Choose **Pulse** (the pedal goes light and pulses, the
+default), **Wall** (the pedal pushes back) or **Off**:
+
+- **Throttle:** the driven tyres slide past their grip limit, with TC on or off. The app learns each car while you drive, and
+  starts over with a new car, tyre type or session.
+- **Brake, without ABS:** a wheel starts to lock.
+- **Brake, with ABS:** ABS works while you steer. Braking in a straight line stays silent.
 
 The **lightbar** has three lights you can switch on separately. If several apply at once, the first in this list wins:
 
-- **Optimal Shift Light** (blue): comes on at the best moment to shift up. The app learns it for each gear from the
-  engine's torque, and starts over with a new car. Until a gear is learned, the light comes on at 97% of max RPM.
-- **ABS Active Light** (red): ABS works.
-- **TC Active Light** (yellow): TC cuts power.
+- **Shift up** (blue): comes on at the best moment to shift up. The app learns it for each gear from the
+  engine's torque, leads that moment by 0.1 s and the limiter by about 0.25 s, and starts over with a new car. Until a gear is learned, the light comes on at 97% of max RPM.
+- **ABS** (red): ABS works.
+- **TC** (yellow): TC cuts power.
 
 **Start Telemetry Capture** records to `captures\` as `.csv.gz` until you stop it or close the app. You can start it at any time, and
 one recording can span several sessions: it waits whenever AMS 2 sends nothing.

@@ -1,3 +1,5 @@
+using AMS2DualSenseFeedback.Telemetry;
+
 namespace AMS2DualSenseFeedback.Haptics;
 
 // Units: speed km/h, velocity m/s, yaw rad/s, LongitudinalG in G. Gear is
@@ -16,6 +18,10 @@ internal readonly record struct SlipWallInput(
     float Gas,
     float Brake,
     int Gear);
+
+// What the wheel speeds mean in m/s: a scale for each wheel, and half the track
+// width with the sign of the sim's yaw. Not ready until every wheel has a scale.
+internal readonly record struct WheelCalibration(bool Ready, Wheels<float> Scale, float HalfTrack);
 
 internal enum Drivetrain
 {
@@ -44,13 +50,9 @@ internal sealed class KinematicSlipWall
     private const double GapSeconds = 0.024;
     private const double ShiftBlankSeconds = 0.160;
     private const float LiftRelease = 0.15f;
-    // "Slip is falling" compares with S at least one ~64 Hz frame ago, so a
-    // single-packet dip at a high read rate cannot count as falling.
-    private const double FallingWindowSeconds = 0.015;
     // After a lift-release, a slide that keeps growing past this factor of
     // its release slip brings the wall back: the lift was not enough.
     private const float RegrowFactor = 1.15f;
-    private const int SlipHistorySize = 32;
     private const float OnsetSlipFloor = 0.03f;
     // Generic CG-to-rear-axle distance; the sign matches AMS 2's axes.
     private const float RearLever = 1.30f;
@@ -101,9 +103,7 @@ internal sealed class KinematicSlipWall
     private double _engagedAt;
     private double _quietSince;
     private float _peakGas;
-    private readonly double[] _slipTime = new double[SlipHistorySize];
-    private readonly float[] _slipValue = new float[SlipHistorySize];
-    private int _slipCount, _slipNext;
+    private readonly SlipHistory _slipHistory = new();
     private bool _liftLatched;
     private float _liftGas;
     private float _liftSlip;
@@ -115,6 +115,15 @@ internal sealed class KinematicSlipWall
     // Combined slip S (1 = at the limit) and the learned slip limit.
     public float CombinedSlip { get; private set; }
     public float SlipScale => Math.Clamp(_multiplier * _prior.Kappa, 0.04f, 0.30f);
+
+    public WheelCalibration Calibration
+    {
+        get
+        {
+            var scale = new Wheels<float>(EffectiveScale(0), EffectiveScale(1), EffectiveScale(2), EffectiveScale(3));
+            return new(scale is { FrontLeft: > 0, FrontRight: > 0, RearLeft: > 0, RearRight: > 0 }, scale, _halfTrack);
+        }
+    }
 
     // Forgets everything learned.
     public void Reset(SlipPrior prior)
@@ -270,7 +279,7 @@ internal sealed class KinematicSlipWall
             // hostage while slip decays. Peak gas, because drivers often
             // squeeze further after the wall starts.
             _peakGas = MathF.Max(_peakGas, gas);
-            bool lifted = gas < _peakGas - LiftRelease && (slip < SlipBefore(time) || slip < engage);
+            bool lifted = gas < _peakGas - LiftRelease && (slip < _slipHistory.Before(time) || slip < engage);
             if (!driving || lifted)
                 Release(lifted, gas, slip);
             else if (slip < release)
@@ -282,25 +291,7 @@ internal sealed class KinematicSlipWall
             else
                 _quietSince = double.NaN;
         }
-        _slipTime[_slipNext] = time;
-        _slipValue[_slipNext] = slip;
-        _slipNext = (_slipNext + 1) % SlipHistorySize;
-        _slipCount = Math.Min(_slipCount + 1, SlipHistorySize);
-    }
-
-    // S from the newest update at least FallingWindowSeconds old (or the
-    // oldest kept); -inf before any history so nothing reads as falling.
-    private float SlipBefore(double time)
-    {
-        float found = float.NegativeInfinity;
-        for (int k = 1; k <= _slipCount; k++)
-        {
-            int index = (_slipNext - k + SlipHistorySize) % SlipHistorySize;
-            found = _slipValue[index];
-            if (time - _slipTime[index] >= FallingWindowSeconds - 0.0005)
-                break;
-        }
-        return found;
+        _slipHistory.Add(time, slip);
     }
 
     private void Release(bool lifted, float gas, float slip)
@@ -374,7 +365,10 @@ internal sealed class KinematicSlipWall
         // 1d: drivetrain from which axle slips under straight acceleration.
         // All-wheel drive stays open to correction: wheel sizes learned at pit speed can be
         // 1% off, enough to make an undriven axle look driven in the first corner.
-        if (Drivetrain is Drivetrain.Unknown or Drivetrain.All && scalesReady && forward && !blanked &&
+        // In a straight line both wheels of an axle slip alike. When they don't, one
+        // wheel's size is off for the moment, which mustn't undo all-wheel drive.
+        bool axlesAgree = MathF.Abs(kappa[0] - kappa[1]) < 0.005f && MathF.Abs(kappa[2] - kappa[3]) < 0.005f;
+        if ((Drivetrain == Drivetrain.Unknown || Drivetrain == Drivetrain.All && axlesAgree) && scalesReady && forward && !blanked &&
             vf > 15f && MathF.Abs(yaw) < 0.10f && gas > 0.50f && brake < 0.02f)
         {
             _frontDrive[_driveCount] = 0.5f * (kappa[0] + kappa[1]);
@@ -478,7 +472,7 @@ internal sealed class KinematicSlipWall
         CombinedSlip = 0f;
         _aboveSeconds = 0f;
         _quietSince = double.NaN;
-        _slipCount = _slipNext = 0;
+        _slipHistory.Clear();
         _liftLatched = false;
         _lastForwardGear = 0;
         _blankUntil = double.NegativeInfinity;

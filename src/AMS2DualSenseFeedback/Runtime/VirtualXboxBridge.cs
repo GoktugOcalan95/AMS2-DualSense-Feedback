@@ -22,10 +22,12 @@ internal sealed class VirtualXboxBridge : IDisposable
     private long _lastValidInputAt;
     private int _largeMotor;
     private int _smallMotor;
+    private int _leftTrigger;
     private int _rightTrigger;
 
     public byte LargeMotor => (byte)Volatile.Read(ref _largeMotor);
     public byte SmallMotor => (byte)Volatile.Read(ref _smallMotor);
+    public byte LeftTrigger => (byte)Volatile.Read(ref _leftTrigger);
     public byte RightTrigger => (byte)Volatile.Read(ref _rightTrigger);
     public DualSenseDeviceInfo DeviceInfo => _physical.Info;
 
@@ -74,6 +76,7 @@ internal sealed class VirtualXboxBridge : IDisposable
             while (_running && _physical.TryRead(out DualSenseInputState input))
             {
                 Interlocked.Exchange(ref _lastValidInputAt, Stopwatch.GetTimestamp());
+                Volatile.Write(ref _leftTrigger, input.LeftTrigger);
                 Volatile.Write(ref _rightTrigger, input.RightTrigger);
                 lock (_reportLock)
                 {

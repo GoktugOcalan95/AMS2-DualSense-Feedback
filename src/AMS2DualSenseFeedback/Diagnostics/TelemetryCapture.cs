@@ -77,9 +77,12 @@ internal sealed class TelemetryCapture
         ("combined_slip", r => Number(r.Slip?.CombinedSlip ?? 0)),
         ("slip_scale", r => Number(r.Slip?.SlipScale ?? 0)),
         ("drivetrain", r => (r.Slip?.Drivetrain ?? Drivetrain.Unknown).ToString()),
-        ("slip_type", r => r.Settings.SlipType.ToString()),
-        ("slip_strength", r => r.Settings.SlipStrength.ToString()),
-        ("slip_activation", r => r.Settings.SlipActivation.ToString()),
+        ("throttle_feedback_type", r => r.Settings.ThrottleFeedbackType.ToString()),
+        ("brake_slip_active", r => r.BrakeSlip is { Active: true } ? "1" : "0"),
+        ("brake_slip_mode", r => r.BrakeSlip?.Mode.ToString() ?? ""),
+        ("brake_slip_front", r => Number(r.BrakeSlip?.FrontSlip ?? 0)),
+        ("brake_slip_rear", r => Number(r.BrakeSlip?.RearSlip ?? 0)),
+        ("brake_feedback_type", r => r.Settings.BrakeFeedbackType.ToString()),
         ("shift_rpm", r => Number(r.ShiftRpm ?? 0, "F0")),
         ("light_rgb", r => $"{r.Output.Light.Red:X2}{r.Output.Light.Green:X2}{r.Output.Light.Blue:X2}"),
         ("capture_dropped", r => Text(r.Dropped))
@@ -117,7 +120,7 @@ internal sealed class TelemetryCapture
 
     // Called by the output thread only.
     public void TryWrite(TelemetrySnapshot telemetry, DrivingState driving, byte nativeLarge, byte nativeSmall,
-        in FeedbackFrame output, SlipReading? slip, float? shiftRpm, AppSettings settings)
+        in FeedbackFrame output, SlipReading? slip, BrakeReading? brakeSlip, float? shiftRpm, AppSettings settings)
     {
         // Published just before this capture started.
         long at = telemetry.ObservedTimestamp;
@@ -128,7 +131,7 @@ internal sealed class TelemetryCapture
             Interlocked.Add(ref _recordedTicks, _previousAt == 0 ? 0 : at - _previousAt);
         _previousAt = at;
         var row = new Row(telemetry, driving, (at - _startedAt) / (double)Stopwatch.Frequency, delta,
-            nativeLarge, nativeSmall, output, slip, shiftRpm, settings, _dropped);
+            nativeLarge, nativeSmall, output, slip, brakeSlip, shiftRpm, settings, _dropped);
         if (!_pending.Writer.TryWrite(row))
             _dropped++;
     }
@@ -213,5 +216,6 @@ internal sealed class TelemetryCapture
     ];
 
     private sealed record Row(TelemetrySnapshot T, DrivingState Driving, double Seconds, double DeltaMilliseconds,
-        byte NativeLarge, byte NativeSmall, FeedbackFrame Output, SlipReading? Slip, float? ShiftRpm, AppSettings Settings, long Dropped);
+        byte NativeLarge, byte NativeSmall, FeedbackFrame Output, SlipReading? Slip, BrakeReading? BrakeSlip,
+        float? ShiftRpm, AppSettings Settings, long Dropped);
 }

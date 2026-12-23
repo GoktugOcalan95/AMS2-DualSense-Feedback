@@ -13,7 +13,12 @@ internal sealed class ShiftLight
     private const float DefaultPoint = 0.97f;
     // The engine cuts out at its maximum RPM, which the reported torque doesn't show.
     private const float LatestPoint = 0.99f;
-    // An engine that still pulls harder here should be revved to the latest point.
+    // The light comes at least this long before the engine cuts out, as the driver
+    // needs 0.25-0.3 s to react. Matters in low gears, where the RPM climbs fast.
+    private const float ReactionSeconds = 0.25f;
+    // Elsewhere being late costs little, so the light leads the best point only slightly.
+    private const float LeadSeconds = 0.1f;
+    // An engine that still pulls harder here should be revved to the limiter.
     private const float TopSeen = 0.97f;
 
     // Once lit it stays on this far below the point, so it doesn't flicker when the
@@ -30,9 +35,11 @@ internal sealed class ShiftLight
     private const float SettleSeconds = 0.25f;
     private const int TorqueSamples = 15, RatioSamples = 60, MemorySamples = 300;
 
-    // Torque in steps of 1% of maximum RPM, and engine RPM per wheel speed by gear.
+    // Torque in steps of 1% of maximum RPM, engine RPM per wheel speed by gear, and
+    // how fast the RPM climbs near the top of each gear (share of itself per second).
     private readonly Average[] _torque = new Average[110];
     private readonly Average[] _ratio = new Average[16];
+    private readonly Average[] _climb = new Average[16];
     private string _car = "";
     private float _maxRpm;
 
@@ -41,7 +48,7 @@ internal sealed class ShiftLight
     private long _gearSince;
     private bool _lit;
 
-    // The learned shift point of the current gear, if there is one.
+    // Where the light comes on in the current gear, once that is learned.
     public float? ShiftRpm { get; private set; }
 
     // Telemetry is null unless the car is live. Keeps learning while the light is
@@ -78,8 +85,10 @@ internal sealed class ShiftLight
             return false;
 
         float? learned = BestPoint(t.Gear);
-        ShiftRpm = learned * t.MaxRpm;
-        float point = learned ?? DefaultPoint;
+        float climb = t.Gear < _climb.Length && _climb[t.Gear].Count >= RatioSamples ? _climb[t.Gear].Value : 0f;
+        float point = learned - climb * LeadSeconds ?? DefaultPoint;
+        point = Math.Min(point, Math.Min(LatestPoint, 1f - climb * ReactionSeconds));
+        ShiftRpm = learned is null ? null : point * t.MaxRpm;
         float rpm = t.Rpm / t.MaxRpm;
         if (_lit)
             return rpm >= point - Release && t.UnfilteredThrottle >= ThrottleEnd;
@@ -97,6 +106,7 @@ internal sealed class ShiftLight
             _maxRpm = t.MaxRpm;
             Array.Clear(_torque);
             Array.Clear(_ratio);
+            Array.Clear(_climb);
         }
 
         // Only undisturbed full throttle: no TC, clutch, brake or pit limiter.
@@ -111,6 +121,8 @@ internal sealed class ShiftLight
             ? t.TyreRps.FrontLeft + t.TyreRps.FrontRight
             : t.TyreRps.RearLeft + t.TyreRps.RearRight) / 2f;
         if (wheels > 10f) _ratio[t.Gear].Add(t.Rpm / wheels);
+        // In one gear the RPM climbs as the car speeds up. Forward is -Z.
+        if (step is >= 90 and < 99) _climb[t.Gear].Add(-t.LocalAcceleration.Z / t.SpeedMetersPerSecond);
     }
 
     // At one road speed, the gear with more engine power pulls harder. Searches down
@@ -127,7 +139,7 @@ internal sealed class ShiftLight
             if (Power(rpm) is not { } here || Power(rpm * drop) is not { } next)
                 continue;
             if (here > next)
-                return best is { } point ? Math.Min(point, LatestPoint) : rpm >= TopSeen ? LatestPoint : null;
+                return best ?? (rpm >= TopSeen ? 1f : null);
             best = rpm;
         }
         return null;

@@ -132,7 +132,7 @@ internal sealed class FeedbackRuntime : IDisposable
             while (_running)
             {
                 // Wakes at once for telemetry and game rumble; otherwise every
-                // 4 ms to advance envelopes and tests.
+                // 4 ms to follow the pedals and advance envelopes and tests.
                 _wake.WaitOne(4);
 
                 if (bridge is { HasFailed: true })
@@ -162,12 +162,12 @@ internal sealed class FeedbackRuntime : IDisposable
                 byte nativeLarge = bridge?.LargeMotor ?? 0;
                 byte nativeSmall = bridge?.SmallMotor ?? 0;
                 FeedbackFrame frame = _engine.Compute(now, settings, driving, snapshot, nativeLarge, nativeSmall,
-                    bridge?.RightTrigger ?? 0);
+                    bridge?.LeftTrigger ?? 0, bridge?.RightTrigger ?? 0);
 
                 if (snapshot is not null && snapshot != captured)
                 {
                     _capture()?.TryWrite(snapshot, driving, nativeLarge, nativeSmall, frame, _engine.Slip,
-                        _engine.ShiftRpm, settings);
+                        _engine.BrakeSlip, _engine.ShiftRpm, settings);
                     captured = snapshot;
                 }
 

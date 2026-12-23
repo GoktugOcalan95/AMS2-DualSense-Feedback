@@ -7,33 +7,8 @@ internal readonly record struct TriggerEffect(
 {
     public static TriggerEffect Off => new(0x05);
 
-    // Resistance per travel zone (ten zones, released to fully pulled), 0-8 each.
-    public static TriggerEffect FeedbackZones(ReadOnlySpan<byte> strengths)
-    {
-        if (strengths.Length != 10)
-            throw new ArgumentException("Ten trigger zones are required.", nameof(strengths));
-
-        ushort active = 0;
-        uint packed = 0;
-        for (int index = 0; index < 10; index++)
-        {
-            int strength = Math.Min((int)strengths[index], 8);
-            if (strength == 0)
-                continue;
-
-            active |= (ushort)(1 << index);
-            packed |= (uint)(strength - 1) << (index * 3);
-        }
-
-        return active == 0 ? Off : new TriggerEffect(
-            0x21,
-            (byte)active,
-            (byte)(active >> 8),
-            (byte)packed,
-            (byte)(packed >> 8),
-            (byte)(packed >> 16),
-            (byte)(packed >> 24));
-    }
+    // One force (0-255) over the whole travel.
+    public static TriggerEffect Resistance(byte force) => new(0x01, 0, force);
 
     // A pulse of one amplitude (1-8) from a travel zone (0-9) to the end, light
     // in between.

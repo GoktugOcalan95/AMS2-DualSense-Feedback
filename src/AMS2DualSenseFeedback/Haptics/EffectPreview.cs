@@ -5,8 +5,7 @@ namespace AMS2DualSenseFeedback.Haptics;
 
 internal enum PreviewEffect
 {
-    None, BrakeResistance, ThrottleResistance, SlipFeedback, GameVibration, QuietThreshold,
-    ShiftLight, TcLight, AbsLight
+    None, ThrottleResistance, ThrottleFeedback, BrakeResistance, BrakeFeedback, GameVibration, QuietThreshold, Lights
 }
 
 // A timed test of one effect, started from another thread and played by the
@@ -16,23 +15,32 @@ internal sealed class EffectPreview
     private readonly object _lock = new();
     private PreviewEffect _effect;
     private long _startedAt;
+    private double _length;
 
     // The running test, for display.
-    public (PreviewEffect Effect, double SecondsLeft) GetActive(long now)
+    public (PreviewEffect Effect, double SecondsLeft, float Progress) GetActive(long now)
     {
         lock (_lock)
         {
-            double left = Seconds(_effect) - (now - _startedAt) / (double)Stopwatch.Frequency;
-            return _effect == PreviewEffect.None || left <= 0 ? default : (_effect, left);
+            double left = _length - (now - _startedAt) / (double)Stopwatch.Frequency;
+            return _effect == PreviewEffect.None || left <= 0 ? default : (_effect, left, (float)(1 - left / _length));
         }
     }
 
-    public void Start(PreviewEffect effect, long now)
+    // The lights test takes as long as the number of lights needs.
+    public void Start(PreviewEffect effect, long now, int lights = 1)
     {
         lock (_lock)
         {
             _effect = effect;
             _startedAt = now;
+            _length = effect switch
+            {
+                PreviewEffect.GameVibration => 1.5,
+                PreviewEffect.QuietThreshold => 2.5,
+                PreviewEffect.Lights => 2 * lights,
+                _ => 10
+            };
         }
     }
 
@@ -50,21 +58,12 @@ internal sealed class EffectPreview
                 return default;
             // A test can start just after the output thread took its timestamp.
             double seconds = Math.Max(0, (now - _startedAt) / (double)Stopwatch.Frequency);
-            double length = Seconds(_effect);
-            if (driving == DrivingState.Driving || seconds >= length)
+            if (driving == DrivingState.Driving || seconds >= _length)
             {
                 _effect = PreviewEffect.None;
                 return default;
             }
-            return (_effect, (float)(seconds / length));
+            return (_effect, (float)(seconds / _length));
         }
     }
-
-    private static double Seconds(PreviewEffect effect) => effect switch
-    {
-        PreviewEffect.GameVibration => 1.5,
-        PreviewEffect.QuietThreshold => 2.5,
-        PreviewEffect.ShiftLight or PreviewEffect.TcLight or PreviewEffect.AbsLight => 2,
-        _ => 10
-    };
 }

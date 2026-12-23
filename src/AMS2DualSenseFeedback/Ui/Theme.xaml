@@ -174,21 +174,37 @@
         </Setter>
     </Style>
 
-    <Style x:Key="Switch" TargetType="CheckBox">
-        <Setter Property="Width" Value="44" />
-        <Setter Property="Height" Value="24" />
+    <!-- The Tag is the brush of the light it switches on. -->
+    <Style x:Key="LightToggle" TargetType="ToggleButton">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Divider}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="CheckBox">
-                    <Border x:Name="Track" Background="{StaticResource Brush.Track}" CornerRadius="12">
-                        <Ellipse x:Name="Thumb" Width="18" Height="18" Margin="3" HorizontalAlignment="Left"
-                                 Fill="{StaticResource Brush.Text}" />
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="6">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Horizontal">
+                            <Ellipse x:Name="Dot" Width="9" Height="9" Margin="0,1,8,0" Stroke="{StaticResource Brush.StatusIdle}"
+                                     StrokeThickness="1.5" />
+                            <ContentPresenter />
+                        </StackPanel>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Track" Property="Background" Value="{StaticResource Brush.Accent}" />
-                            <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                            <Setter Property="Background" Value="{StaticResource Brush.Badge}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource Brush.TextDisabled}" />
+                            <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+                            <Setter TargetName="Dot" Property="Fill"
+                                    Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <Setter TargetName="Dot" Property="StrokeThickness" Value="0" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

@@ -68,17 +68,21 @@
 
         <StackPanel Margin="24,20,24,23">
             <Grid Margin="0,0,0,10">
-                <TextBlock Style="{StaticResource Text.Section}" Text="Pedals" />
+                <TextBlock Style="{StaticResource Text.Section}" Text="Throttle" />
                 <TextBlock x:Name="PauseToTest" HorizontalAlignment="Right" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}"
                            Text="Pause to test" />
             </Grid>
-            <ui:SettingRow x:Name="BrakeRow" Margin="0,0,0,19" Hint="L2" Title="Brake resistance" />
-            <ui:SettingRow x:Name="ThrottleRow" Margin="0,0,0,19" Hint="R2" Title="Throttle resistance" />
-            <ui:SettingRow x:Name="SlipTypeRow" Margin="0,0,0,19" Hint="R2 warns you when the tyres slide" Title="Slip feedback type" />
-            <ui:SettingRow x:Name="SlipStrengthRow" Margin="0,0,0,19" HasTest="False" Hint="How strong the pulse or wall is"
-                           Title="Slip feedback strength" />
-            <ui:SettingRow x:Name="SlipActivationRow" Margin="0,0,0,18" HasTest="False" Hint="How early the warning comes"
-                           Title="Slip feedback activation" />
+            <ui:SettingRow x:Name="ThrottleCurveRow" Margin="0,0,0,19" Hint="How R2’s resistance builds up" Title="Resistance curve" />
+            <ui:SettingRow x:Name="ThrottleStrengthRow" Margin="0,0,0,19" HasTest="False" Hint="How hard R2 is to push"
+                           Title="Resistance strength" />
+            <ui:SettingRow x:Name="ThrottleFeedbackRow" Margin="0,0,0,18" Hint="R2 warns you when the tyres slide" Title="Feedback type" />
+
+            <Border Style="{StaticResource Divider}" />
+            <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Brake" />
+            <ui:SettingRow x:Name="BrakeCurveRow" Margin="0,0,0,19" Hint="How L2’s resistance builds up" Title="Resistance curve" />
+            <ui:SettingRow x:Name="BrakeStrengthRow" Margin="0,0,0,19" HasTest="False" Hint="How hard L2 is to push"
+                           Title="Resistance strength" />
+            <ui:SettingRow x:Name="BrakeFeedbackRow" Margin="0,0,0,18" Hint="L2 warns you to ease off" Title="Feedback type" />
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Vibrations" />
@@ -87,9 +91,7 @@
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Lightbar" />
-            <ui:SettingRow x:Name="ShiftLightRow" Margin="0,0,0,19" Hint="Blue when it’s time to shift up" Title="Optimal Shift Light" />
-            <ui:SettingRow x:Name="TcLightRow" Margin="0,0,0,19" Hint="Yellow while TC cuts power" Title="TC Active Light" />
-            <ui:SettingRow x:Name="AbsLightRow" Margin="0,0,0,18" Hint="Red while ABS works" Title="ABS Active Light" />
+            <ui:SettingRow x:Name="LightsRow" Margin="0,0,0,18" Title="Light toggles" />
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,9" Style="{StaticResource Text.Section}" Text="Tools" />

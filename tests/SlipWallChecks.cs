@@ -176,6 +176,17 @@ internal static class SlipWallChecks
             }
             Assert(After(front: 0f) == Drivetrain.Rear, "stayed all-wheel drive");
             Assert(After(front: 0.02f) == Drivetrain.All, "a real all-wheel drive car was changed");
+
+            // A Lancer whose rear left wheel size was 6% off for a few seconds after a slow corner.
+            var lancer = new KinematicSlipWall(SlipPrior.Slick);
+            double time = 1;
+            void Run(double seconds, SlipWallInput input)
+            { for (double end = time + seconds; time < end;) lancer.Update(input, time += Frame); }
+            Run(1, Car(0, 0, gas: 0.1f));
+            Run(0.5, Car(0.02f, 0.02f, front: 0.012f));
+            Assert(lancer.Drivetrain == Drivetrain.All, "setup did not find all-wheel drive");
+            Run(1, Car(0.08f, 0.02f, front: 0.004f));
+            Assert(lancer.Drivetrain == Drivetrain.All, "one wrong wheel size undid all-wheel drive");
         });
 
         check("Slip wall: a negative track width is learned, so a clean corner reads no slip", () =>

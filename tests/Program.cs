@@ -58,23 +58,23 @@ Check("Vibration scales linearly, and the quiet threshold only mutes faint rumbl
 {
     var settings = new AppSettings { GameVibrationPercent = 50, QuietThresholdPercent = 5 };
     // Large 40/255 x 50% = 7.8%, above 1.5 x 5%. Small stays in proportion.
-    FeedbackFrame strong = Engine().Compute(At(1), settings, DrivingState.Driving, null, 40, 20, 0);
+    FeedbackFrame strong = Engine().Compute(At(1), settings, DrivingState.Driving, null, 40, 20, 0, 0);
     Assert(strong is { LeftActuator: 20, RightActuator: 10 }, $"strong rumble changed: {strong}");
     // 20/255 x 50% = 3.9%: only below the threshold after the multiplier.
-    FeedbackFrame faint = Engine().Compute(At(1), settings, DrivingState.Driving, null, 20, 20, 0);
+    FeedbackFrame faint = Engine().Compute(At(1), settings, DrivingState.Driving, null, 20, 20, 0, 0);
     Assert(faint is { LeftActuator: 0, RightActuator: 0 }, $"faint rumble played: {faint}");
 
     FeedbackEngine pulsing = Engine();
-    pulsing.Compute(At(1), settings, DrivingState.Driving, null, 200, 200, 0);
-    Assert(pulsing.Compute(At(1.02), settings, DrivingState.Driving, null, 20, 20, 0).LeftActuator == 10,
+    pulsing.Compute(At(1), settings, DrivingState.Driving, null, 200, 200, 0, 0);
+    Assert(pulsing.Compute(At(1.02), settings, DrivingState.Driving, null, 20, 20, 0, 0).LeftActuator == 10,
         "chopped a texture right after its peak");
-    Assert(pulsing.Compute(At(2), settings, DrivingState.Driving, null, 20, 20, 0).LeftActuator == 0, "never went quiet");
+    Assert(pulsing.Compute(At(2), settings, DrivingState.Driving, null, 20, 20, 0, 0).LeftActuator == 0, "never went quiet");
 });
 
 Check("Everything is off unless the car is being driven", () =>
 {
     foreach (DrivingState state in new[] { DrivingState.None, DrivingState.Inactive })
-        Assert(Engine().Compute(At(1), new AppSettings(), state, null, 255, 255, 0) == FeedbackFrame.Off, $"output while {state}");
+        Assert(Engine().Compute(At(1), new AppSettings(), state, null, 255, 255, 0, 0) == FeedbackFrame.Off, $"output while {state}");
 
     static DrivingState State(Ams2GameState game, Ams2PitMode pit, float speed, double age)
         => DrivingStates.Classify(new TelemetrySnapshot
@@ -97,49 +97,79 @@ Check("A test plays one effect, times out, and yields to driving for good", () =
     var preview = new EffectPreview();
     var engine = new FeedbackEngine(preview);
     preview.Start(PreviewEffect.BrakeResistance, At(1));
-    FeedbackFrame brake = engine.Compute(At(1.1), settings, DrivingState.Inactive, null, 0, 0, 0);
-    // 0x21 with all ten zones active; levels 3,4,4,5,6,6,7,7,8,8 packed as (level - 1) in 3 bits.
-    var standard = new TriggerEffect(0x21, 0xFF, 0x03, 0xDA, 0xD8, 0xDA, 0x3F);
-    Assert(brake == new FeedbackFrame(0, 0, standard, TriggerEffect.Off, default), $"brake test: {brake}");
+    FeedbackFrame brake = engine.Compute(At(1.1), settings, DrivingState.Inactive, null, 0, 0, 255, 255);
+    Assert(brake == new FeedbackFrame(0, 0, new(0x01, 0, 45), TriggerEffect.Off, default), $"brake test: {brake}");
 
     preview.Start(PreviewEffect.GameVibration, At(2));
-    Assert(engine.Compute(At(2.1), settings, DrivingState.None, null, 0, 0, 0).LeftActuator == 128, "no vibration test");
-    Assert(engine.Compute(At(4), settings, DrivingState.None, null, 0, 0, 0) == FeedbackFrame.Off, "test never ended");
+    Assert(engine.Compute(At(2.1), settings, DrivingState.None, null, 0, 0, 0, 0).LeftActuator == 128, "no vibration test");
+    Assert(engine.Compute(At(4), settings, DrivingState.None, null, 0, 0, 0, 0) == FeedbackFrame.Off, "test never ended");
 
     preview.Start(PreviewEffect.GameVibration, At(5));
-    Assert(engine.Compute(At(5.1), settings, DrivingState.Driving, null, 0, 0, 0).LeftActuator == 0, "test played while driving");
-    Assert(engine.Compute(At(5.2), settings, DrivingState.Inactive, null, 0, 0, 0) == FeedbackFrame.Off, "test resumed");
+    Assert(engine.Compute(At(5.1), settings, DrivingState.Driving, null, 0, 0, 0, 0).LeftActuator == 0, "test played while driving");
+    Assert(engine.Compute(At(5.2), settings, DrivingState.Inactive, null, 0, 0, 0, 0) == FeedbackFrame.Off, "test resumed");
+
+    var lights = new AppSettings { ShiftLight = true, AbsLight = true };
+    preview.Start(PreviewEffect.Lights, At(6), lights: 2);
+    foreach ((double time, LightColor expected) in new[] { (7.9, Lightbar.Shift), (8.1, Lightbar.Abs), (9.9, Lightbar.Abs), (10.1, default) })
+        Assert(engine.Compute(At(time), lights, DrivingState.Inactive, null, 0, 0, 0, 0).Light == expected, $"light at {time} s");
 });
 
-Check("Slip feedback reads AMS 2's telemetry, and each type and strength has its own feel", () =>
+Check("Each resistance curve has its force along the travel", () =>
 {
-    // Packed bytes worked out by hand: zones 2-9 active, (amplitude - 1) in 3 bits per zone.
-    (SlipType, SlipStrength, TriggerEffect Effect, double Tick)[] feels =
+    (ResistanceCurve, ResistanceStrength, byte[] Forces)[] curves =
     [
-        (SlipType.Pulse, SlipStrength.Low, new(0x26, 0xFC, 0x03, 0x80, 0x24, 0x49, 0x12, P8: 40), 0.23),
-        (SlipType.Pulse, SlipStrength.Medium, new(0x26, 0xFC, 0x03, 0xC0, 0xB6, 0x6D, 0x1B, P8: 40), 0.32),
-        (SlipType.Pulse, SlipStrength.High, new(0x26, 0xFC, 0x03, 0x40, 0xDB, 0xB6, 0x2D, P8: 40), 0.40),
-        (SlipType.Wall, SlipStrength.Low, new(0x06, 130, 3), 0),
-        (SlipType.Wall, SlipStrength.Medium, new(0x06, 90, 3), 0),
-        (SlipType.Wall, SlipStrength.High, new(0x06, 50, 3), 0)
+        (ResistanceCurve.Constant, ResistanceStrength.Lightest, [1, 1, 1]),
+        (ResistanceCurve.Constant, ResistanceStrength.Heaviest, [60, 60, 60]),
+        (ResistanceCurve.Progressive, ResistanceStrength.Lightest, [1, 8, 15]),
+        (ResistanceCurve.Plateau, ResistanceStrength.Standard, [10, 45, 45]),
+        (ResistanceCurve.Peak, ResistanceStrength.Heavier, [20, 55, 20])
     ];
-    foreach ((SlipType type, SlipStrength strength, TriggerEffect effect, double tick) in feels)
+    foreach ((ResistanceCurve curve, ResistanceStrength strength, byte[] forces) in curves)
+        for (int step = 0; step < 3; step++)
+        {
+            byte position = (byte)(step * 127.5);
+            // The other pedal keeps its own setting.
+            var settings = new AppSettings { BrakeResistanceCurve = curve, BrakeResistanceStrength = strength };
+            FeedbackFrame frame = Engine().Compute(At(1), settings, DrivingState.Driving, null, 0, 0, position, 0);
+            Assert(frame.LeftTrigger == new TriggerEffect(0x01, 0, forces[step]) && frame.RightTrigger == new TriggerEffect(0x01, 0, 10),
+                $"{curve}/{strength} at {position}: {frame}");
+        }
+    Assert(Engine().Compute(At(1), new AppSettings { BrakeResistanceCurve = ResistanceCurve.Off }, DrivingState.Driving, null, 0, 0, 255, 0)
+        .LeftTrigger == TriggerEffect.Off, "resistance while Off");
+});
+
+Check("Feedback reads AMS 2's telemetry on both pedals, and each type has its own feel", () =>
+{
+    TriggerEffect resting = new(0x01, 0, 10);
+    // Packed bytes worked out by hand: zones 2-9 active, (amplitude - 1) in 3 bits per zone.
+    (FeedbackType, TriggerEffect Effect, double Tick)[] feels =
+    [
+        (FeedbackType.Pulse, new(0x26, 0xFC, 0x03, 0x40, 0xDB, 0xB6, 0x2D, P8: 40), 0.40),
+        (FeedbackType.Wall, new(0x06, 90, 3), 0)
+    ];
+    foreach ((FeedbackType type, TriggerEffect effect, double tick) in feels)
     {
         // The highest threshold must not mute the tick.
-        var settings = new AppSettings { SlipType = type, SlipStrength = strength, QuietThresholdPercent = 15 };
-        var car = new SlipDrive(settings);
-        FeedbackFrame grip = car.Run(0.2, slip: 0.02f);
-        Assert(grip.RightTrigger == PedalResistance.Throttle(PedalPreset.Standard), $"{type}: warned with grip");
-        FeedbackFrame onset = car.RunUntilWarning(slip: 0.2f);
-        Assert(onset.RightTrigger == effect, $"{type}/{strength}: {onset.RightTrigger}");
-        Assert(Math.Abs(onset.RightActuator / 255d - tick) < 0.01, $"{type}/{strength}: tick {onset.RightActuator}");
-        FeedbackFrame later = car.Run(0.2, slip: 0.2f);
+        var throttle = new SlipDrive(new AppSettings
+            { ThrottleFeedbackType = type, BrakeFeedbackType = FeedbackType.Off, QuietThresholdPercent = 15 });
+        Assert(throttle.Run(0.2, slip: 0.02f).RightTrigger == resting, $"{type}: warned with grip");
+        FeedbackFrame onset = throttle.RunUntilWarning(slip: 0.2f);
+        Assert(onset.RightTrigger == effect && onset.LeftTrigger == resting, $"{type}: {onset}");
+        Assert(Math.Abs(onset.RightActuator / 255d - tick) < 0.01, $"{type}: tick {onset.RightActuator}");
+        FeedbackFrame later = throttle.Run(0.2, slip: 0.2f);
         Assert(later.RightTrigger == effect && later is { LeftActuator: 0, RightActuator: 0 }, $"{type}: {later} after 0.2 s");
+
+        // Rear wheels turning 30% slower than the ground, with the wheel sizes learned on throttle.
+        var brake = new SlipDrive(new AppSettings { ThrottleFeedbackType = FeedbackType.Off, BrakeFeedbackType = type });
+        Assert(brake.Run(0.2, slip: -0.05f, throttle: 0, brake: 0.8f).LeftTrigger == resting, $"{type}: warned below the limit");
+        FeedbackFrame locked = brake.Run(0.2, slip: -0.3f, throttle: 0, brake: 0.8f);
+        Assert(locked.LeftTrigger == effect && locked.RightTrigger == resting, $"{type}: {locked}");
     }
 
-    var off = new SlipDrive(new AppSettings());
-    Assert(off.Run(0.3, slip: 0.2f).RightTrigger == PedalResistance.Throttle(PedalPreset.Standard), "warned while Off");
+    var off = new SlipDrive(new AppSettings { ThrottleFeedbackType = FeedbackType.Off, BrakeFeedbackType = FeedbackType.Off });
+    Assert(off.Run(0.3, slip: 0.2f).RightTrigger == resting, "throttle warned while Off");
     Assert(off.Engine.Slip is { Active: true, Drivetrain: Drivetrain.Rear }, "stopped detecting while Off");
+    Assert(off.Run(0.3, slip: -0.3f, throttle: 0, brake: 0.8f).LeftTrigger == resting, "brake warned while Off");
 });
 
 Check("What slip feedback learned survives a blank name, but not other tyres or a new session", () =>
@@ -160,39 +190,52 @@ Check("What slip feedback learned survives a blank name, but not other tyres or 
     }
 });
 
-Check("The slip test plays from 60% R2 travel until a clear lift", () =>
+Check("The feedback tests play from 60% of R2 and 50% of L2 until a clear lift", () =>
 {
-    var settings = new AppSettings { SlipType = SlipType.Wall };
-    var preview = new EffectPreview();
-    var engine = new FeedbackEngine(preview);
-    preview.Start(PreviewEffect.SlipFeedback, At(1));
-    TriggerEffect resting = PedalResistance.Throttle(PedalPreset.Standard), wall = new(0x06, 90, 3);
-    double time = 1;
-    foreach ((double travel, TriggerEffect expected) in new[]
-             { (0.55, resting), (0.62, wall), (0.50, wall), (0.40, resting), (0.55, resting), (0.62, wall) })
+    TriggerEffect wall = new(0x06, 90, 3);
+    foreach ((PreviewEffect test, (double Travel, bool Warns)[] steps) in new[]
+             {
+                 (PreviewEffect.ThrottleFeedback, new[] { (0.55, false), (0.62, true), (0.50, true), (0.40, false), (0.55, false), (0.62, true) }),
+                 (PreviewEffect.BrakeFeedback, new[] { (0.45, false), (0.52, true), (0.40, true), (0.30, false), (0.45, false), (0.52, true) })
+             })
     {
-        time += 0.1;
-        TriggerEffect actual = engine.Compute(At(time), settings, DrivingState.Inactive, null, 0, 0, (byte)(travel * 255)).RightTrigger;
-        Assert(actual == expected, $"{travel:0%}: {actual}");
+        var settings = new AppSettings { ThrottleFeedbackType = FeedbackType.Wall, BrakeFeedbackType = FeedbackType.Wall };
+        var preview = new EffectPreview();
+        var engine = new FeedbackEngine(preview);
+        preview.Start(test, At(1));
+        double time = 1;
+        foreach ((double travel, bool warns) in steps)
+        {
+            time += 0.1;
+            byte position = (byte)(travel * 255);
+            FeedbackFrame frame = engine.Compute(At(time), settings, DrivingState.Inactive, null, 0, 0, position, position);
+            (TriggerEffect tested, TriggerEffect other) = test == PreviewEffect.BrakeFeedback
+                ? (frame.LeftTrigger, frame.RightTrigger) : (frame.RightTrigger, frame.LeftTrigger);
+            Assert(tested == wall == warns && other == TriggerEffect.Off, $"{test} at {travel:0%}: {frame}");
+        }
     }
 });
 
 Check("The shift light learns each gear's best shift point, never past the limiter", () =>
 {
     // Torque falls evenly to zero at 12600 rpm, and the next gear drops the RPM to 80%.
-    // Both gears then pull equally at 12600 / (1 + 0.8) = 7000.
+    // Both gears then pull equally at 12600 / (1 + 0.8) = 7000, and the light leads that by 0.1 s.
     var falling = new ShiftDrive(rpm => (12600 - rpm) / 20);
-    Assert(Math.Abs(falling.LitAt(gear: 2) - 7760) <= 20, "not at 97% before learning");
     falling.Learn();
-    Assert(Math.Abs(falling.LitAt(gear: 2) - 7000) <= 60, $"lit at {falling.LitAt(gear: 2)}, not at 7000");
-    Assert(Math.Abs(falling.Engine.ShiftRpm!.Value - 7000) <= 60, $"learned {falling.Engine.ShiftRpm}");
+    Assert(Math.Abs(falling.LitAt(gear: 2) - 6900) <= 50, $"lit at {falling.LitAt(gear: 2)}, not at 6900");
+    Assert(Math.Abs(falling.Engine.ShiftRpm!.Value - 6900) <= 50, $"learned {falling.Engine.ShiftRpm}");
     Assert(float.IsNaN(falling.LitAt(gear: 3)), "asked for a shift in top gear");
 
+    // An engine that pulls to the top: 0.25 s before the limiter, or at 99% where the RPM climbs slowly.
+    var slow = new ShiftDrive(_ => 300, climb: 200);
+    Assert(Math.Abs(slow.LitAt(gear: 2) - 7760) <= 20, "not at 97% before learning");
+    slow.Learn();
+    Assert(Math.Abs(slow.LitAt(gear: 2) - 7920) <= 20, "not at 99% in a slow gear");
     var pulling = new ShiftDrive(_ => 300);
     pulling.Learn();
-    Assert(Math.Abs(pulling.LitAt(gear: 2) - 7920) <= 20, "not at 99% with an engine that pulls to the top");
-    pulling.Car = "Other car";
-    Assert(Math.Abs(pulling.LitAt(gear: 2) - 7760) <= 20, "kept across a car change");
+    Assert(Math.Abs(pulling.LitAt(gear: 2) - 7750) <= 20, $"lit at {pulling.LitAt(gear: 2)}, not 0.25 s before the limiter");
+    slow.Car = "Other car";
+    Assert(Math.Abs(slow.LitAt(gear: 2) - 7760) <= 20, "kept across a car change");
 });
 
 Check("The shift light doesn't flicker, and the lightbar shows shift before ABS before TC", () =>
@@ -233,10 +276,11 @@ Check("The shift light doesn't flicker, and the lightbar shows shift before ABS 
         {
             ObservedTimestamp = At(time), Sequence = 2, Session = Names("Car"), GameState = Ams2GameState.Playing,
             Rpm = rpm, MaxRpm = 8000, Gear = gear, GearCount = 6, UnfilteredThrottle = throttle, CarFlags = flags, AntiLockActive = abs
-        }, 0, 0, 0).Light;
+        }, 0, 0, 0, 0).Light;
 });
 
 SlipWallChecks.Run(Check);
+BrakeSlipChecks.Run(Check);
 
 Check("A capture is a complete .csv.gz with matching columns", () =>
 {
@@ -249,7 +293,7 @@ Check("A capture is a complete .csv.gz with matching columns", () =>
             {
                 ObservedTimestamp = Stopwatch.GetTimestamp(), Sequence = row * 2, Rpm = 6500.5f,
                 Session = Names("Car \"R\", Evo")
-            }, DrivingState.Driving, 10, 20, FeedbackFrame.Off, null, null, new AppSettings());
+            }, DrivingState.Driving, 10, 20, FeedbackFrame.Off, null, null, null, new AppSettings());
         capture.Finish();
         using var text = new StreamReader(new GZipStream(File.OpenRead(path), CompressionMode.Decompress));
         string[] lines = text.ReadToEnd().Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
@@ -270,9 +314,9 @@ Check("Broken or out-of-range settings files are handled", () =>
     string path = Path.Combine(Path.GetTempPath(), $"ams2-test-{Guid.NewGuid():N}.json");
     try
     {
-        var saved = new AppSettings { BrakeResistance = PedalPreset.Hardest, QuietThresholdPercent = 7.5, SlipType = SlipType.Wall };
+        var saved = new AppSettings { BrakeResistanceCurve = ResistanceCurve.Peak, QuietThresholdPercent = 7.5, ThrottleFeedbackType = FeedbackType.Wall };
         Assert(saved.TrySave(path) && AppSettings.Load(path) == saved, "didn't survive a restart");
-        File.WriteAllText(path, """{ "BrakeResistance": 99, "GameVibrationPercent": 900 }""");
+        File.WriteAllText(path, """{ "BrakeResistanceCurve": 99, "GameVibrationPercent": 900 }""");
         Assert(AppSettings.Load(path) == new AppSettings { GameVibrationPercent = 200 }, "out-of-range values");
         File.WriteAllText(path, "{ \"BrakeRes");
         Assert(AppSettings.Load(path) == new AppSettings(), "broken file");
@@ -316,39 +360,40 @@ sealed class SlipDrive
         Run(1, slip: 0.021f);
     }
 
-    public FeedbackFrame Run(double seconds, float slip, float throttle = 0.8f)
+    public FeedbackFrame Run(double seconds, float slip, float throttle = 0.8f, float brake = 0f)
     {
         FeedbackFrame frame = FeedbackFrame.Off;
-        for (double end = _time + seconds; _time < end;) frame = Step(slip, throttle);
+        for (double end = _time + seconds; _time < end;) frame = Step(slip, throttle, brake);
         return frame;
     }
 
     public FeedbackFrame RunUntilWarning(float slip)
     {
         for (int step = 0; step < 100; step++)
-            if (Step(slip, 0.8f) is { RightTrigger.Mode: not 0x21 } frame) return frame;
+            if (Step(slip, 0.8f, 0f) is { RightTrigger.Mode: not 0x01 } frame) return frame;
         throw new InvalidOperationException("never warned");
     }
 
-    private FeedbackFrame Step(float slip, float throttle)
+    private FeedbackFrame Step(float slip, float throttle, float brake)
     {
         _time += 0.004;
         long now = At(_time);
         return Engine.Compute(now, _settings, DrivingState.Driving, new TelemetrySnapshot
         {
             ObservedTimestamp = now, Sequence = 2, Session = Session, SessionState = SessionState,
-            GameState = Ams2GameState.Playing, SpeedMetersPerSecond = Speed, Gear = 4, Throttle = throttle,
+            GameState = Ams2GameState.Playing, SpeedMetersPerSecond = Speed, Gear = 4, Throttle = throttle, Brake = brake,
+            AntiLockSetting = -1, TyreFlags = new(7, 7, 7, 7),
             LocalVelocity = new(0, 0, -Speed), LocalAcceleration = new(0, 0, -3),
             TyreRps = new(-Speed / 0.34f, -Speed / 0.34f, -Speed * (1 + slip) / 0.354f, -Speed * (1 + slip) / 0.354f)
-        }, 0, 0, 0);
+        }, 0, 0, 0, 0);
     }
 
     private static long At(double seconds) => (long)(Stopwatch.Frequency * (seconds + 1));
     private static SessionInfo Names(string car) => new(car, "GT3", "Monza", "GP", new("Slick", "Slick", "Slick", "Slick"));
 }
-// A three-speed car at full throttle whose RPM climbs by 1000 a second, with the
-// given torque curve and a maximum of 8000.
-sealed class ShiftDrive(Func<float, float> torque)
+// A three-speed car at full throttle whose RPM climbs by the given amount a second,
+// with the given torque curve and a maximum of 8000.
+sealed class ShiftDrive(Func<float, float> torque, float climb = 1000)
 {
     private double _time = 1;
 
@@ -364,7 +409,7 @@ sealed class ShiftDrive(Func<float, float> torque)
     public float LitAt(int gear)
     {
         float lit = float.NaN;
-        for (float rpm = 4500; rpm < 8000; rpm += 4)
+        for (float rpm = 4500; rpm < 8000; rpm += climb * 0.004f)
         {
             _time += 0.004;
             float wheel = -rpm / (100 * MathF.Pow(0.8f, gear));
@@ -375,8 +420,8 @@ sealed class ShiftDrive(Func<float, float> torque)
                 Session = new(Car, "GT3", "Monza", "GP", new("Slick", "Slick", "Slick", "Slick")),
                 Rpm = rpm, MaxRpm = 8000, Gear = gear, GearCount = 3, Throttle = 1, UnfilteredThrottle = 1,
                 EngineTorque = torque(rpm), SpeedMetersPerSecond = -wheel * 0.34f, LocalVelocity = new(0, 0, wheel * 0.34f),
-                LocalAcceleration = new(0, 0, -3), TyreRps = new(wheel, wheel, wheel, wheel)
-            }, 0, 0, 0).Light;
+                LocalAcceleration = new(0, 0, wheel * 0.34f * climb / rpm), TyreRps = new(wheel, wheel, wheel, wheel)
+            }, 0, 0, 0, 0).Light;
             if (light != default && float.IsNaN(lit)) lit = rpm;
         }
         return lit;
