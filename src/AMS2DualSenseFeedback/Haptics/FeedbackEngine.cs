@@ -48,6 +48,7 @@ internal sealed class FeedbackEngine(EffectPreview preview)
             ?? throttle;
         brake = _brakeWarning.Compute(now, brakeSlip is not null || _brakeTestPressed, settings.BrakeFeedbackType) ?? brake;
 
+        if (!live || settings.VibrationMode != VibrationMode.Focused) _grips.EndSlide();
         // The grips warn whatever the pedals are set to.
         (float large, float small) = test switch
         {

@@ -17,11 +17,12 @@ internal sealed class GripVibration
     private const float LargeMin = 0.20f, LargeMax = 1.00f;
     // The small motor feels weaker.
     private const float SmallMin = 0.40f, SmallMax = 1.00f;
-    // Rear slip angle, where 1 is the car's learned limit. In 12 recorded laps a
-    // lower start also played on nearly every pass of a corner taken cleanly.
-    private const float SlideStart = 1.38f, SlideFull = 2f;
+    // Rear slip angle, where 1 is the tyre type's assumed limit. In the recorded drives
+    // of 8 cars a lower start also played in corners taken cleanly, and this one still
+    // caught every slide of 10 degrees or more.
+    private const float SlideStart = 1.47f, SlideFull = 2.13f;
     // Below the start, so a slide that hovers around it doesn't flicker.
-    private const float SlideEnd = 1.2f;
+    private const float SlideEnd = 1.28f;
 
     // The test plays each effect in turn, growing from its weakest to its strongest.
     private const double TestEffectSeconds = 2, TestPauseSeconds = 0.4;
@@ -38,6 +39,9 @@ internal sealed class GripVibration
         float slide = Math.Clamp((rearSlide - SlideStart) / (SlideFull - SlideStart), 0f, 1f);
         return Play(now, throttle, brake, _sliding ? slide : null);
     }
+
+    // So a slide cut off by a pause has to pass the start again.
+    public void EndSlide() => _sliding = false;
 
     public (float Large, float Small) Test(long now, float progress)
     {

@@ -67,32 +67,32 @@ Check("Vanilla plays AMS 2's rumble at the chosen strength, Focused ignores it",
 
 Check("Focused: a slide plays in both grips, and no warning hides it", () =>
 {
-    // A new car's limit is 0.08 rad: 1.25, 1.44, 1.3, 2.1 and 1 times the limit. From 1.38
-    // to 2 the left grip goes from 20% to 100%, the right from 40% to 100%. Once started it lasts to 1.2.
+    // The limit on slicks is 0.08 rad: 1.25, 1.525, 1.35, 2.15 and 1 times the limit. From 1.47
+    // to 2.13 the left grip goes from 20% to 100%, the right from 40% to 100%. Once started it lasts to 1.28.
     var car = new SlipDrive(new AppSettings());
-    foreach ((float angle, int left, int right) in new[] { (0.100f, 0, 0), (0.115f, 70, 116), (0.104f, 51, 102), (0.168f, 255, 255), (0.080f, 0, 0) })
+    foreach ((float angle, int left, int right) in new[] { (0.100f, 0, 0), (0.122f, 68, 115), (0.108f, 51, 102), (0.172f, 255, 255), (0.080f, 0, 0) })
     {
         FeedbackFrame frame = car.Run(0.05, slip: 0, throttle: 0, angle: angle);
         Assert(Near(frame, left, right), $"slide of {angle}: {frame}");
     }
-    Assert(Near(new SlipDrive(new AppSettings { VibrationPercent = 50 }).Run(0.05, slip: 0, throttle: 0, angle: 0.168f), 128, 128),
+    Assert(Near(new SlipDrive(new AppSettings { VibrationPercent = 50 }).Run(0.05, slip: 0, throttle: 0, angle: 0.172f), 128, 128),
         "strength at 50%");
 
     // A big slide under a light lock stays as it is, a small one shows between the pulses of a full lock.
     var locked = new SlipDrive(new AppSettings());
-    locked.Run(0.1, slip: -0.25f, throttle: 0, brake: 0.8f, angle: 0.168f);
+    locked.Run(0.1, slip: -0.25f, throttle: 0, brake: 0.8f, angle: 0.172f);
     Assert(locked.Engine.BrakeSlip is { Active: true }, "no lock");
     int pulses = 0;
     for (int step = 0; step < 250; step++)
     {
-        FeedbackFrame frame = locked.Run(0.002, slip: -0.25f, throttle: 0, brake: 0.8f, angle: 0.168f);
+        FeedbackFrame frame = locked.Run(0.002, slip: -0.25f, throttle: 0, brake: 0.8f, angle: 0.172f);
         Assert(Near(frame, 255, 255), $"a lock changed a big slide: {frame}");
     }
     byte previous = 0;
     for (int step = 0; step < 250; step++)
     {
-        FeedbackFrame frame = locked.Run(0.002, slip: -0.7f, throttle: 0, brake: 0.8f, angle: 0.115f);
-        Assert(Near(frame, 255, 116) || Near(frame, 70, 116), $"full lock in a small slide: {frame}");
+        FeedbackFrame frame = locked.Run(0.002, slip: -0.7f, throttle: 0, brake: 0.8f, angle: 0.122f);
+        Assert(Near(frame, 255, 115) || Near(frame, 68, 115), $"full lock in a small slide: {frame}");
         if (step > 0 && frame.LeftActuator > previous) pulses++;
         previous = frame.LeftActuator;
     }
@@ -101,9 +101,35 @@ Check("Focused: a slide plays in both grips, and no warning hides it", () =>
     car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Vanilla });
     FeedbackFrame quiet = car.RunUntilWarning(slip: 0.4f);
     Assert(quiet is { LeftActuator: 0, RightActuator: 0 }, $"Vanilla: {quiet}");
+});
 
-    static bool Near(FeedbackFrame frame, int left, int right)
-        => Math.Abs(frame.LeftActuator - left) <= 1 && Math.Abs(frame.RightActuator - right) <= 1;
+Check("Focused: wheelspin doesn't move where a slide starts", () =>
+{
+    var car = new SlipDrive(new AppSettings());
+    float before = car.Engine.Slip!.SlipScale;
+    car.Run(0.2, slip: 0.25f);
+    car.Run(0.1, slip: 0.5f);
+    Assert(car.Engine.Slip!.SlipScale > before * 1.2f, "setup did not teach a higher limit");
+    FeedbackFrame frame = car.Run(0.5, slip: 0, throttle: 0, angle: 0.122f);
+    Assert(Near(frame, 68, 115), $"after wheelspin: {frame}");
+});
+
+Check("Focused: a slide lasts through a spin, but not through a pause or into reverse", () =>
+{
+    var car = new SlipDrive(new AppSettings());
+    FeedbackFrame frame = car.Run(0.05, slip: 0, throttle: 0, angle: 3.1f);
+    Assert(Near(frame, 255, 255), $"sliding backwards: {frame}");
+    car.Gear = -1;
+    frame = car.Run(0.05, slip: 0, throttle: 0, angle: 3.1f);
+    Assert(Near(frame, 0, 0), $"reversing: {frame}");
+
+    car = new SlipDrive(new AppSettings());
+    car.Run(0.05, slip: 0, throttle: 0, angle: 0.122f);
+    car.State = DrivingState.Inactive;
+    car.Run(0.05, slip: 0, throttle: 0, angle: 0.122f);
+    car.State = DrivingState.Driving;
+    frame = car.Run(0.05, slip: 0, throttle: 0, angle: 0.108f);
+    Assert(Near(frame, 0, 0), $"below the start after a pause: {frame}");
 });
 
 Check("Everything is off unless the car is being driven", () =>
@@ -385,6 +411,8 @@ static void Assert(bool ok, string detail)
 {
     if (!ok) throw new InvalidOperationException(detail);
 }
+static bool Near(FeedbackFrame frame, int left, int right)
+    => Math.Abs(frame.LeftActuator - left) <= 1 && Math.Abs(frame.RightActuator - right) <= 1;
 void Check(string name, Action body)
 {
     checks++;
@@ -403,6 +431,8 @@ sealed class SlipDrive
     public FeedbackEngine Engine { get; } = new(new EffectPreview());
     public SessionInfo Session { get; set; } = Names("Test car");
     public uint SessionState { get; set; } = 1;
+    public DrivingState State { get; set; } = DrivingState.Driving;
+    public int Gear { get; set; } = 4;
 
     public SlipDrive(AppSettings settings)
     {
@@ -429,12 +459,12 @@ sealed class SlipDrive
     {
         _time += 0.004;
         long now = At(_time);
-        return Engine.Compute(now, _settings, DrivingState.Driving, new TelemetrySnapshot
+        return Engine.Compute(now, _settings, State, new TelemetrySnapshot
         {
             ObservedTimestamp = now, Sequence = 2, Session = Session, SessionState = SessionState,
-            GameState = Ams2GameState.Playing, SpeedMetersPerSecond = Speed, Gear = 4, Throttle = throttle, Brake = brake,
+            GameState = Ams2GameState.Playing, SpeedMetersPerSecond = Speed, Gear = Gear, Throttle = throttle, Brake = brake,
             AntiLockSetting = -1, TyreFlags = new(7, 7, 7, 7),
-            LocalVelocity = new(Speed * MathF.Tan(angle), 0, -Speed), LocalAcceleration = new(0, 0, -3),
+            LocalVelocity = new(Speed * MathF.Sin(angle), 0, -Speed * MathF.Cos(angle)), LocalAcceleration = new(0, 0, -3),
             TyreRps = new(-Speed / 0.34f, -Speed / 0.34f, -Speed * (1 + slip) / 0.354f, -Speed * (1 + slip) / 0.354f)
         }, 0, 0, 0, 0);
     }

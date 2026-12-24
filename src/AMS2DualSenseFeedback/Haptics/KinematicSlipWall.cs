@@ -116,7 +116,10 @@ internal sealed class KinematicSlipWall
     public Drivetrain Drivetrain { get; private set; }
     // Combined slip S (1 = at the limit) and the learned slip limit.
     public float CombinedSlip { get; private set; }
-    // The rear slip angle alone (1 = at the learned limit), also off the throttle.
+    // The rear slip angle alone (1 = at the tyre type's assumed limit), also off the
+    // throttle. Not the learned limit: that follows wheelspin, which moved the start of a
+    // slide between 5 and 9 degrees within a lap, and says nothing about the rear tyres
+    // of a front-wheel drive car.
     public float RearSlide { get; private set; }
     public float SlipScale => Math.Clamp(_multiplier * _prior.Kappa, 0.04f, 0.30f);
 
@@ -209,7 +212,10 @@ internal sealed class KinematicSlipWall
             kappa[i] = scalesReady ? (wheelSpeed[i] - ground) / MathF.Max(ground, 5f) : 0f;
         }
         float rearAngle = MathF.Abs(MathF.Atan2(vx - RearLever * yaw, vf));
-        RearSlide = speed >= RearSlideSpeed ? rearAngle / AngleLimit : 0f;
+        // Forward is -Z. Signed, so a spin past 90 degrees keeps counting as a slide; driving
+        // in reverse would then read 180.
+        float slideAngle = MathF.Abs(MathF.Atan2(vx - RearLever * yaw, -Finite(input.VelocityZ)));
+        RearSlide = speed >= RearSlideSpeed && gear >= 0 ? slideAngle / _prior.Alpha : 0f;
 
         float slip = 0f, slipEffective = 0f, slipAngle = 0f;
         bool kerb = false;
