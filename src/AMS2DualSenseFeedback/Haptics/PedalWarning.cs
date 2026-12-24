@@ -7,16 +7,17 @@ namespace AMS2DualSenseFeedback.Haptics;
 // What a warning feels like, the same on both pedals. One instance per pedal.
 internal sealed class PedalWarning
 {
-    private const double TickSeconds = 0.130;
+    // Taps and grips repeat together, each starting with its strong part.
+    private const double CycleSeconds = 0.100, TapSeconds = 0.030, GripSeconds = 0.050;
+    private const float GripLarge = 0.32f, GripSmall = 0.40f;
 
-    private static readonly TriggerEffect Pulse = TriggerEffect.Vibration(position: 2, amplitude: 6, frequency: 40);
     private static readonly TriggerEffect Wall = TriggerEffect.SimpleVibration(frequency: 90, amplitude: 3);
 
     private long? _since;
 
-    // Replaces the pedal's resistance while it warns; null when it doesn't.
-    // Large and small are the short bump in both grips as a Pulse starts. A Wall
-    // has none: it clashed with the push.
+    // Replaces the pedal's resistance; null leaves it as it is, also between taps:
+    // a pedal that turns lighter lets the finger sink in. Large and small pulse both
+    // grips for as long as the warning lasts.
     public (TriggerEffect? Trigger, float Large, float Small) Compute(long now, bool active, FeedbackType type)
     {
         if (!active || type == FeedbackType.Off)
@@ -25,10 +26,8 @@ internal sealed class PedalWarning
             return default;
         }
         _since ??= now;
-        if (type == FeedbackType.Wall)
-            return (Wall, 0f, 0f);
-        double left = 1 - (now - _since.Value) / (TickSeconds * Stopwatch.Frequency);
-        float level = left <= 0 ? 0f : MathF.Pow((float)left, 1.35f);
-        return (Pulse, 0.32f * level, 0.40f * level);
+        double phase = (now - _since.Value) / (double)Stopwatch.Frequency % CycleSeconds;
+        TriggerEffect? trigger = type == FeedbackType.Wall || phase < TapSeconds ? Wall : null;
+        return phase < GripSeconds ? (trigger, GripLarge, GripSmall) : (trigger, 0f, 0f);
     }
 }

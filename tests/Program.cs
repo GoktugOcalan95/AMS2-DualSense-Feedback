@@ -141,29 +141,34 @@ Check("Each resistance curve has its force along the travel", () =>
 Check("Feedback reads AMS 2's telemetry on both pedals, and each type has its own feel", () =>
 {
     TriggerEffect resting = new(0x01, 0, 10);
-    // Packed bytes worked out by hand: zones 2-9 active, (amplitude - 1) in 3 bits per zone.
-    (FeedbackType, TriggerEffect Effect, double Tick)[] feels =
-    [
-        (FeedbackType.Pulse, new(0x26, 0xFC, 0x03, 0x40, 0xDB, 0xB6, 0x2D, P8: 40), 0.40),
-        (FeedbackType.Wall, new(0x06, 90, 3), 0)
-    ];
-    foreach ((FeedbackType type, TriggerEffect effect, double tick) in feels)
+    TriggerEffect wall = new(0x06, 90, 3);
+    foreach (FeedbackType type in new[] { FeedbackType.Pulse, FeedbackType.Wall })
     {
-        // The highest threshold must not mute the tick.
+        // The highest threshold must not mute the grips.
         var throttle = new SlipDrive(new AppSettings
             { ThrottleFeedbackType = type, BrakeFeedbackType = FeedbackType.Off, QuietThresholdPercent = 15 });
         Assert(throttle.Run(0.2, slip: 0.02f).RightTrigger == resting, $"{type}: warned with grip");
-        FeedbackFrame onset = throttle.RunUntilWarning(slip: 0.2f);
-        Assert(onset.RightTrigger == effect && onset.LeftTrigger == resting, $"{type}: {onset}");
-        Assert(Math.Abs(onset.RightActuator / 255d - tick) < 0.01, $"{type}: tick {onset.RightActuator}");
-        FeedbackFrame later = throttle.Run(0.2, slip: 0.2f);
-        Assert(later.RightTrigger == effect && later is { LeftActuator: 0, RightActuator: 0 }, $"{type}: {later} after 0.2 s");
+        FeedbackFrame frame = throttle.RunUntilWarning(slip: 0.2f);
+        // About 0, 20, 40, 70 and 110 ms into the warning.
+        foreach ((double wait, bool tap, bool grips) in new[]
+                     { (0, true, true), (0.016, true, true), (0.020, false, true), (0.028, false, false), (0.040, true, true) })
+        {
+            if (wait > 0) frame = throttle.Run(wait, slip: 0.2f);
+            Assert(frame.RightTrigger == (tap || type == FeedbackType.Wall ? wall : resting) && frame.LeftTrigger == resting
+                && (frame.LeftActuator, frame.RightActuator) == (grips ? (82, 102) : (0, 0)), $"{type} after {wait} s more: {frame}");
+        }
 
         // Rear wheels turning 30% slower than the ground, with the wheel sizes learned on throttle.
         var brake = new SlipDrive(new AppSettings { ThrottleFeedbackType = FeedbackType.Off, BrakeFeedbackType = type });
         Assert(brake.Run(0.2, slip: -0.05f, throttle: 0, brake: 0.8f).LeftTrigger == resting, $"{type}: warned below the limit");
-        FeedbackFrame locked = brake.Run(0.2, slip: -0.3f, throttle: 0, brake: 0.8f);
-        Assert(locked.LeftTrigger == effect && locked.RightTrigger == resting, $"{type}: {locked}");
+        int warned = 0;
+        for (int step = 0; step < 50; step++)
+        {
+            frame = brake.Run(0.002, slip: -0.3f, throttle: 0, brake: 0.8f);
+            if (frame.LeftTrigger == wall) warned++;
+            Assert(frame.RightTrigger == resting, $"{type}: the brake warned on R2");
+        }
+        Assert(warned > 0, $"{type}: no brake warning");
     }
 
     var off = new SlipDrive(new AppSettings { ThrottleFeedbackType = FeedbackType.Off, BrakeFeedbackType = FeedbackType.Off });

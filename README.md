@@ -15,8 +15,8 @@ a setting for what it does, and press **Test** to feel it while the game is paus
 
 Each pedal has a **resistance curve** (how the force changes as you press) and a **strength**.
 
-**Feedback** warns you through the pedal when easing off would help. Choose **Pulse** (the pedal goes light and pulses, the
-default), **Wall** (the pedal pushes back) or **Off**:
+**Feedback** warns you through the pedal when easing off would help. Choose **Pulse** (the pedal taps your
+finger, the default), **Wall** (the pedal pushes back the whole time) or **Off**. Both grips pulse with either one:
 
 - **Throttle:** the driven tyres slide past their grip limit, with TC on or off. The app learns each car while you drive, and
   starts over with a new car, tyre type or session.

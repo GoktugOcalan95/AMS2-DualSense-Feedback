@@ -188,14 +188,16 @@ internal sealed partial class MainWindow : Window
         ThrottleFeedbackRow.ShowHelp(
             "How R2 warns you when the driven tyres slide past their grip limit. It works with TC on or off. " +
             "The app learns that limit for each car while you drive.\n\n" +
-            "**Pulse:** R2 goes light and pulses, with a short tick in both grips as it starts.\n" +
-            "**Wall:** R2 pushes back with a stiff buzz.");
+            "**Pulse:** R2 taps your finger ten times a second and keeps its normal resistance in between.\n" +
+            "**Wall:** R2 pushes back the whole time with a stiff buzz.\n\n" +
+            "Both grips pulse with either one, even with game vibration off.");
         BrakeFeedbackRow.ShowHelp(
             "How L2 warns you that easing off the brake would help.\n\n" +
             "**With ABS:** only when ABS works while you steer. Braking in a straight line stays silent.\n" +
             "**Without ABS:** when a wheel starts to lock.\n\n" +
-            "**Pulse:** L2 goes light and pulses, with a short tick in both grips as it starts.\n" +
-            "**Wall:** L2 pushes back with a stiff buzz.");
+            "**Pulse:** L2 taps your finger ten times a second and keeps its normal resistance in between.\n" +
+            "**Wall:** L2 pushes back the whole time with a stiff buzz.\n\n" +
+            "Both grips pulse with either one, even with game vibration off.");
         VibrationRow.ShowValue(settings.GameVibrationPercent == 0 ? "Off" : $"{settings.GameVibrationPercent}%",
             "How strongly the controller plays AMS 2’s own rumble. 100% leaves it unchanged, 200% doubles it. " +
             "The arrow keys change it by 1%.");

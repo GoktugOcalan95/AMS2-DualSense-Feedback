@@ -57,16 +57,16 @@ internal sealed class FeedbackEngine(EffectPreview preview)
         _brakeTestPressed = test == PreviewEffect.BrakeFeedback
             && leftTrigger >= (_brakeTestPressed ? BrakeTestEnd : BrakeTestStart);
         (bool throttleSlips, bool brakeSlips) = _slip.Update(now, telemetry, live);
-        // The ticks come after the multiplier and threshold, so neither changes them.
+        // The grip pulses come after the multiplier and threshold, so neither changes them.
         Warn(_throttleWarning, throttleSlips || _throttleTestPressed, settings.ThrottleFeedbackType, ref throttle);
         Warn(_brakeWarning, brakeSlips || _brakeTestPressed, settings.BrakeFeedbackType, ref brake);
 
         void Warn(PedalWarning warning, bool active, FeedbackType type, ref TriggerEffect pedal)
         {
-            (TriggerEffect? trigger, float tickLarge, float tickSmall) = warning.Compute(now, active, type);
+            (TriggerEffect? trigger, float gripLarge, float gripSmall) = warning.Compute(now, active, type);
             pedal = trigger ?? pedal;
-            large = Combine(large, tickLarge);
-            small = Combine(small, tickSmall);
+            large = Combine(large, gripLarge);
+            small = Combine(small, gripSmall);
         }
 
         TelemetrySnapshot? driven = live ? telemetry : null;
