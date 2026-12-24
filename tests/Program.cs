@@ -192,8 +192,8 @@ Check("Feedback reads AMS 2's telemetry on both pedals, and each type has its ow
         Assert(throttle.Run(0.2, slip: 0.02f).RightTrigger == resting, $"{type}: warned with grip");
         // Five times the limit, where the grips are at their strongest.
         FeedbackFrame frame = throttle.RunUntilWarning(slip: 0.4f);
-        // About 0, 20, 40, 70 and 110 ms into the warning.
-        foreach ((double wait, bool tap) in new[] { (0, true), (0.016, true), (0.020, false), (0.028, false), (0.040, true) })
+        // About 0, 40, 60, 90 and 110 ms into the warning.
+        foreach ((double wait, bool tap) in new[] { (0, true), (0.036, true), (0.020, false), (0.028, false), (0.020, true) })
         {
             if (wait > 0) frame = throttle.Run(wait, slip: 0.4f);
             Assert(frame.RightTrigger == (tap || type == FeedbackType.Wall ? wall : resting) && frame.LeftTrigger == resting

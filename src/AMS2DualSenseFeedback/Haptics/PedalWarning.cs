@@ -8,7 +8,7 @@ namespace AMS2DualSenseFeedback.Haptics;
 // per pedal.
 internal sealed class PedalWarning
 {
-    private const double CycleSeconds = 0.100, TapSeconds = 0.030;
+    private const double CycleSeconds = 0.100, TapSeconds = 0.050;
 
     private static readonly TriggerEffect Wall = TriggerEffect.SimpleVibration(frequency: 90, amplitude: 3);
 
