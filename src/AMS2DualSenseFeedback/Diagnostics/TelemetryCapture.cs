@@ -84,6 +84,10 @@ internal sealed class TelemetryCapture
         ("brake_slip_front", r => Number(r.BrakeSlip?.FrontSlip ?? 0)),
         ("brake_slip_rear", r => Number(r.BrakeSlip?.RearSlip ?? 0)),
         ("brake_feedback_type", r => r.Settings.BrakeFeedbackType.ToString()),
+        ("understeer_active", r => r.Understeer is { Active: true } ? "1" : "0"),
+        ("understeer_excess", r => Number(r.Understeer?.Excess ?? 0)),
+        ("steering_c1", r => Number(r.Understeer?.C1 ?? 0)),
+        ("steering_c2", r => Number(r.Understeer?.C2 ?? 0, "F7")),
         ("vibration_mode", r => r.Settings.VibrationMode.ToString()),
         ("vibration_percent", r => Text(r.Settings.VibrationPercent)),
         ("shift_rpm", r => Number(r.ShiftRpm ?? 0, "F0")),
@@ -123,7 +127,8 @@ internal sealed class TelemetryCapture
 
     // Called by the output thread only.
     public void TryWrite(TelemetrySnapshot telemetry, DrivingState driving, byte nativeLarge, byte nativeSmall,
-        in FeedbackFrame output, SlipReading? slip, BrakeReading? brakeSlip, float? shiftRpm, AppSettings settings)
+        in FeedbackFrame output, SlipReading? slip, BrakeReading? brakeSlip, UndersteerReading? understeer,
+        float? shiftRpm, AppSettings settings)
     {
         // Published just before this capture started.
         long at = telemetry.ObservedTimestamp;
@@ -134,7 +139,7 @@ internal sealed class TelemetryCapture
             Interlocked.Add(ref _recordedTicks, _previousAt == 0 ? 0 : at - _previousAt);
         _previousAt = at;
         var row = new Row(telemetry, driving, (at - _startedAt) / (double)Stopwatch.Frequency, delta,
-            nativeLarge, nativeSmall, output, slip, brakeSlip, shiftRpm, settings, _dropped);
+            nativeLarge, nativeSmall, output, slip, brakeSlip, understeer, shiftRpm, settings, _dropped);
         if (!_pending.Writer.TryWrite(row))
             _dropped++;
     }
@@ -220,5 +225,5 @@ internal sealed class TelemetryCapture
 
     private sealed record Row(TelemetrySnapshot T, DrivingState Driving, double Seconds, double DeltaMilliseconds,
         byte NativeLarge, byte NativeSmall, FeedbackFrame Output, SlipReading? Slip, BrakeReading? BrakeSlip,
-        float? ShiftRpm, AppSettings Settings, long Dropped);
+        UndersteerReading? Understeer, float? ShiftRpm, AppSettings Settings, long Dropped);
 }

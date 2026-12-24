@@ -6,7 +6,7 @@ internal enum GripEffect { Throttle, Brake, Slide }
 
 // The Focused mode: which motor runs says what is wrong, its strength how much.
 // Too much throttle is the small motor, in the right grip next to R2. Too much
-// brake is the large one, in the left grip next to L2, and a slide is both. All
+// brake is the large one, in the left grip next to L2, and a slide of either end is both. All
 // sizes run from 0, where an effect starts, to 1. Chosen by hand in the effect
 // tester, where a small motor on its own couldn't be felt pulsing faster than twice
 // a second, and changes in it couldn't be felt at all while the large one ran.
@@ -31,13 +31,14 @@ internal sealed class GripVibration
     private long? _brakingSince;
     private bool _sliding;
 
-    // Throttle and brake are how far past the limit each one is, or null without a
+    // Throttle, brake and understeer are how far past the limit each one is, or null without a
     // warning. Each motor plays the stronger of its effects, so none hides another.
-    public (float Large, float Small) Compute(long now, float? throttle, float? brake, float rearSlide)
+    public (float Large, float Small) Compute(long now, float? throttle, float? brake, float rearSlide, float? understeer)
     {
         _sliding = rearSlide >= (_sliding ? SlideEnd : SlideStart);
-        float slide = Math.Clamp((rearSlide - SlideStart) / (SlideFull - SlideStart), 0f, 1f);
-        return Play(now, throttle, brake, _sliding ? slide : null);
+        float? slide = _sliding ? Math.Clamp((rearSlide - SlideStart) / (SlideFull - SlideStart), 0f, 1f) : null;
+        // Front and rear slides share one effect.
+        return Play(now, throttle, brake, slide > understeer ? slide : understeer ?? slide);
     }
 
     // So a slide cut off by a pause has to pass the start again.

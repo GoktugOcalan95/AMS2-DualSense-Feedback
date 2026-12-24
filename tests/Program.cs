@@ -98,6 +98,16 @@ Check("Focused: a slide plays in both grips, and no warning hides it", () =>
     }
     Assert(pulses == 3, $"{pulses} pulses in a second");
 
+    // Understeer is the same effect, at the strength of whichever end slides more.
+    // A rear slide of 1.8 is halfway: 60% left, 70% right.
+    var grips = new GripVibration();
+    foreach ((float rear, float? front, float large, float small) in new (float, float?, float, float)[]
+             { (0f, 0f, 0.2f, 0.4f), (0f, 1f, 1f, 1f), (1.8f, 0.25f, 0.6f, 0.7f), (1.8f, 1f, 1f, 1f), (1.8f, null, 0.6f, 0.7f), (0f, null, 0f, 0f) })
+    {
+        (float Large, float Small) level = grips.Compute(At(1), null, null, rear, front);
+        Assert(Math.Abs(level.Large - large) < 0.001f && Math.Abs(level.Small - small) < 0.001f, $"rear {rear}, front {front}: {level}");
+    }
+
     car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Vanilla });
     FeedbackFrame quiet = car.RunUntilWarning(slip: 0.4f);
     Assert(quiet is { LeftActuator: 0, RightActuator: 0 }, $"Vanilla: {quiet}");
@@ -358,6 +368,7 @@ Check("The shift light doesn't flicker, and the lightbar shows shift before ABS 
 
 SlipWallChecks.Run(Check);
 BrakeSlipChecks.Run(Check);
+UndersteerChecks.Run(Check);
 
 Check("A capture is a complete .csv.gz with matching columns", () =>
 {
@@ -370,7 +381,7 @@ Check("A capture is a complete .csv.gz with matching columns", () =>
             {
                 ObservedTimestamp = Stopwatch.GetTimestamp(), Sequence = row * 2, Rpm = 6500.5f,
                 Session = Names("Car \"R\", Evo")
-            }, DrivingState.Driving, 10, 20, FeedbackFrame.Off, null, null, null, new AppSettings());
+            }, DrivingState.Driving, 10, 20, FeedbackFrame.Off, null, null, null, null, new AppSettings());
         capture.Finish();
         using var text = new StreamReader(new GZipStream(File.OpenRead(path), CompressionMode.Decompress));
         string[] lines = text.ReadToEnd().Split("\r\n", StringSplitOptions.RemoveEmptyEntries);

@@ -24,6 +24,7 @@ internal sealed class FeedbackEngine(EffectPreview preview)
 
     public SlipReading? Slip => _slip.Reading;
     public BrakeReading? BrakeSlip => _slip.Brake;
+    public UndersteerReading? Understeer => _slip.Understeer;
     public float? ShiftRpm => _shift.ShiftRpm;
 
     public FeedbackFrame Compute(long now, AppSettings settings, DrivingState driving, TelemetrySnapshot? telemetry,
@@ -43,7 +44,7 @@ internal sealed class FeedbackEngine(EffectPreview preview)
             && rightTrigger >= (_throttleTestPressed ? ThrottleTestEnd : ThrottleTestStart);
         _brakeTestPressed = test == PreviewEffect.BrakeFeedback
             && leftTrigger >= (_brakeTestPressed ? BrakeTestEnd : BrakeTestStart);
-        (float? throttleSlip, float? brakeSlip) = _slip.Update(now, telemetry, live);
+        (float? throttleSlip, float? brakeSlip, float? understeer) = _slip.Update(now, telemetry, live);
         throttle = _throttleWarning.Compute(now, throttleSlip is not null || _throttleTestPressed, settings.ThrottleFeedbackType)
             ?? throttle;
         brake = _brakeWarning.Compute(now, brakeSlip is not null || _brakeTestPressed, settings.BrakeFeedbackType) ?? brake;
@@ -56,13 +57,13 @@ internal sealed class FeedbackEngine(EffectPreview preview)
             PreviewEffect.FocusedVibration => _grips.Test(now, progress),
             _ when !live => default,
             _ when settings.VibrationMode == VibrationMode.Vanilla => (nativeLarge / 255f, nativeSmall / 255f),
-            _ => _grips.Compute(now, throttleSlip, brakeSlip, _slip.Reading?.RearSlide ?? 0f)
+            _ => _grips.Compute(now, throttleSlip, brakeSlip, _slip.Reading?.RearSlide ?? 0f, understeer)
         };
         float strength = settings.VibrationPercent / 100f;
 
         TelemetrySnapshot? driven = live ? telemetry : null;
         bool timeToShift = _shift.Update(driven, _slip.Reading?.Drivetrain ?? Drivetrain.Unknown);
-        LightColor light = _lightbar.Compute(now, settings, driven, timeToShift);
+        LightColor light = _lightbar.Compute(now, settings, driven, timeToShift, understeer is not null);
         if (test == PreviewEffect.Lights && Lightbar.InTest(settings, progress) is { } tested)
             light = Lightbar.Color(tested);
 

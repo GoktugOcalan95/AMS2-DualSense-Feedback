@@ -8,8 +8,10 @@ internal sealed record SlipReading(bool Active, float CombinedSlip, float SlipSc
 
 internal sealed record BrakeReading(bool Active, BrakeSlipMode Mode, float FrontSlip, float RearSlip);
 
-// Feeds the slip detectors of both pedals. The brake uses the wheel sizes the
-// throttle's detector learns.
+internal sealed record UndersteerReading(bool Active, float Excess, float C1, float C2);
+
+// Feeds the slip detectors of both pedals and of the steering. The brake uses the wheel
+// sizes the throttle's detector learns.
 internal sealed class SlipFeedback
 {
     // How much of the learned slip limit starts the throttle warning.
@@ -21,6 +23,7 @@ internal sealed class SlipFeedback
 
     private readonly KinematicSlipWall _throttle = new(SlipPrior.Slick);
     private readonly BrakeSlipDetector _brake = new();
+    private readonly UndersteerDetector _understeer = new(SlipPrior.Slick);
     private TelemetrySnapshot? _previous;
     private (SessionInfo, uint)? _learnedIn;
     // Read by the window too.
@@ -30,16 +33,18 @@ internal sealed class SlipFeedback
     public SlipReading? Reading => _reading;
     // Null unless the car is live.
     public BrakeReading? Brake { get; private set; }
+    public UndersteerReading? Understeer { get; private set; }
 
-    // How far past its limit each pedal is, from 0 to 1, or null without a warning. Keeps learning whatever the settings are,
-    // so switching a warning on mid-session works at once.
-    public (float? Throttle, float? Brake) Update(long now, TelemetrySnapshot? telemetry, bool live)
+    // How far past its limit each pedal and the steering is, from 0 to 1, or null without a warning. Keeps learning
+    // whatever the settings are, so switching a warning on mid-session works at once.
+    public (float? Throttle, float? Brake, float? Understeer) Update(long now, TelemetrySnapshot? telemetry, bool live)
     {
         if (telemetry is null || telemetry.GameState == Ams2GameState.FrontEnd)
         {
             _learnedIn = null;
             _reading = null;
             Brake = null;
+            Understeer = null;
             return default;
         }
         if (!live)
@@ -47,6 +52,7 @@ internal sealed class SlipFeedback
             if (_reading is { } last && (last.CombinedSlip != 0 || last.RearSlide != 0))
                 _reading = last with { Active = false, CombinedSlip = 0, RearSlide = 0 };
             Brake = null;
+            Understeer = null;
             return default;
         }
         if (telemetry != _previous)
@@ -57,7 +63,8 @@ internal sealed class SlipFeedback
         double time = Seconds(now);
         const float start = KinematicSlipWall.EngageSlip * ThrottleLimit;
         return (_throttle.ActiveAt(time) ? Math.Clamp((_throttle.CombinedSlip - start) / (ThrottleFull - start), 0f, 1f) : null,
-            _brake.ActiveAt(time) ? _brake.Severity : null);
+            _brake.ActiveAt(time) ? _brake.Severity : null,
+            _understeer.ActiveAt(time) ? _understeer.Severity : null);
     }
 
     private void Detect(TelemetrySnapshot t)
@@ -70,8 +77,10 @@ internal sealed class SlipFeedback
             if (_learnedIn != current)
             {
                 _learnedIn = current;
-                _throttle.Reset(SlipPrior.For(t.Session, t.RainDensity));
+                SlipPrior prior = SlipPrior.For(t.Session, t.RainDensity);
+                _throttle.Reset(prior);
                 _brake.Reset();
+                _understeer.Reset(prior);
             }
         }
         double time = Seconds(t.ObservedTimestamp);
@@ -84,6 +93,8 @@ internal sealed class SlipFeedback
             _throttle.RearSlide);
         _brake.Update(t, time, _throttle.Calibration);
         Brake = new BrakeReading(_brake.Active, _brake.Mode, _brake.FrontSlip, _brake.RearSlip);
+        _understeer.Update(t, time, _brake.Active);
+        Understeer = new UndersteerReading(_understeer.Active, _understeer.Excess, _understeer.C1, _understeer.C2);
     }
 
     private static double Seconds(long ticks) => ticks / (double)Stopwatch.Frequency;

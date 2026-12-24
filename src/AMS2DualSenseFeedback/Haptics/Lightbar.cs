@@ -14,6 +14,9 @@ internal sealed class Lightbar
     public static readonly LightColor Shift = new(0, 90, 255);
     public static readonly LightColor Tc = new(255, 220, 0);
     public static readonly LightColor Abs = new(255, 0, 0);
+    // Temporary, for the first drives with understeer: the rumble doesn't say which end slides,
+    // so this shows it whatever lights are switched on.
+    public static readonly LightColor Understeer = new(255, 0, 255);
 
     // Keeps a very short TC cut or ABS pulse visible.
     private static readonly long HoldTicks = (long)(0.150 * Stopwatch.Frequency);
@@ -44,7 +47,7 @@ internal sealed class Lightbar
     private long _absUntil;
 
     // Telemetry is null unless the car is live.
-    public LightColor Compute(long now, AppSettings settings, TelemetrySnapshot? telemetry, bool timeToShift)
+    public LightColor Compute(long now, AppSettings settings, TelemetrySnapshot? telemetry, bool timeToShift, bool understeer)
     {
         if (telemetry is null)
         {
@@ -54,6 +57,7 @@ internal sealed class Lightbar
         if (telemetry.TractionControlActive) _tcUntil = now + HoldTicks;
         if (telemetry.AntiLockActive) _absUntil = now + HoldTicks;
 
+        if (understeer) return Understeer;
         if (settings.ShiftLight && timeToShift) return Shift;
         if (settings.AbsLight && now < _absUntil) return Abs;
         return settings.TcLight && now < _tcUntil ? Tc : default;
