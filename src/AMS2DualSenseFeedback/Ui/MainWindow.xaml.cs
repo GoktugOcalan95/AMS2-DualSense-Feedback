@@ -141,6 +141,7 @@ internal sealed partial class MainWindow : Window
                 GripEffect.Brake => "Too much brake",
                 GripEffect.Understeer => "Understeer",
                 GripEffect.Slide => "Oversteer",
+                GripEffect.Limiter => "On the rev limiter",
                 _ => "…"
             }));
         LightsRow.ShowTest(canTest && Lightbar.Chosen(_settings).Length != 0,
@@ -208,7 +209,8 @@ internal sealed partial class MainWindow : Window
             "• **Left grip:** too much brake.\n" +
             "• **Left grip, pulsing:** understeer.\n" +
             "• **Both grips:** oversteer, on or off the throttle.\n" +
-            "All get stronger the further you are past the limit. The first two follow the same warnings as the pedals, also with " +
+            "• **Left grip, on the throttle:** you’re on the rev limiter, shift up. Only when nothing above plays.\n" +
+            "All but the last get stronger the further you are past the limit. The first two follow the same warnings as the pedals, also with " +
             "pedal feedback off.\n\n" +
             "**Vanilla:** only AMS 2’s own rumble.");
         VibrationStrengthRow.ShowValue(settings.VibrationPercent == 0 ? "Off" : $"{settings.VibrationPercent}%",

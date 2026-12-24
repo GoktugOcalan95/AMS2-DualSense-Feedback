@@ -105,15 +105,41 @@ Check("Focused: understeer pulses in the left grip, over a rear slide too", () =
         float previous = 0f;
         for (int step = 0; step < 250; step++)
         {
-            (float Large, float Small) level = grips.Compute(At(1 + step * 0.004), null, null, rear, 0.5f);
+            (float Large, float Small) level = grips.Compute(At(1 + step * 0.004), null, null, rear, 0.5f, false);
             Assert(Math.Abs(level.Small - small) < 0.001f
                 && (Math.Abs(level.Large - 0.6f) < 0.001f || Math.Abs(level.Large - between) < 0.001f), $"rear slide {rear}: {level}");
             if (level.Large > previous && level.Large > 0.5f) pulses++;
             previous = level.Large;
         }
         Assert(pulses == 3, $"{pulses} pulses in a second");
-        Assert(grips.Compute(At(2.1), null, null, 0f, null) == (0f, 0f), "didn't end with the warning");
+        Assert(grips.Compute(At(2.1), null, null, 0f, null, false) == (0f, 0f), "didn't end with the warning");
     }
+});
+
+Check("Focused: the rev limiter runs the left grip until the RPM falls, unless another warning plays", () =>
+{
+    var engine = Engine();
+    double time = 1;
+    // Maximum 8000 rpm, 6 gears. The warning starts at 7960 rpm and ends below 7840.
+    foreach ((string moment, float rpm, int gear, float throttle, float speed, int left) in new[]
+    {
+        ("just below the limiter", 7950f, 3, 1f, 45f, 0), ("on it", 7970f, 3, 1f, 45f, 153), ("bouncing", 7850f, 3, 1f, 45f, 153),
+        ("after the bounce", 7830f, 3, 1f, 45f, 0), ("launching", 8000f, 1, 1f, 10f, 0), ("in top gear", 8000f, 6, 1f, 70f, 0),
+        ("in neutral", 8000f, 0, 1f, 45f, 0), ("off the throttle", 8000f, 3, 0.2f, 45f, 0)
+    })
+    {
+        time += 0.01;
+        FeedbackFrame frame = engine.Compute(At(time), new AppSettings(), DrivingState.Driving, new TelemetrySnapshot
+        {
+            ObservedTimestamp = At(time), Sequence = 2, Session = Names("Car"), GameState = Ams2GameState.Playing,
+            Rpm = rpm, MaxRpm = 8000, Gear = gear, GearCount = 6, UnfilteredThrottle = throttle, SpeedMetersPerSecond = speed,
+            LocalVelocity = new(0, 0, -speed), TyreRps = new(-speed / 0.34f, -speed / 0.34f, -speed / 0.34f, -speed / 0.34f)
+        }, 0, 0, 0, 0);
+        Assert(frame.LeftActuator == left && frame.RightActuator == 0, $"{moment}: {frame}");
+    }
+
+    (float Large, float Small) level = new GripVibration().Compute(At(1), 0.5f, null, 0f, null, limiter: true);
+    Assert(level.Large == 0f && level.Small > 0f, $"with too much throttle: {level}");
 });
 
 Check("Focused: wheelspin doesn't move where a slide starts", () =>
@@ -183,9 +209,9 @@ Check("A test plays one effect, times out, and yields to driving for good", () =
     Assert(engine.Compute(At(5.1), settings, DrivingState.Driving, null, 0, 0, 0, 0).LeftActuator == 0, "test played while driving");
     Assert(engine.Compute(At(5.2), settings, DrivingState.Inactive, null, 0, 0, 0, 0) == FeedbackFrame.Off, "test resumed");
 
-    // Throttle, brake, understeer and slide, each at half its size. Understeer is off again 0.2 s into its pulse.
+    // Throttle, brake, understeer and slide, each at half its size, then the limiter. Understeer is off again 0.2 s into its pulse.
     preview.Start(PreviewEffect.FocusedVibration, At(5.3));
-    foreach ((double time, int left, int right) in new[] { (6.3, 0, 178), (7.5, 0, 0), (8.7, 153, 0), (11.1, 153, 0), (11.3, 0, 0), (13.5, 153, 178), (14.6, 0, 0) })
+    foreach ((double time, int left, int right) in new[] { (6.3, 0, 178), (7.5, 0, 0), (8.7, 153, 0), (11.1, 153, 0), (11.3, 0, 0), (13.5, 153, 178), (14.6, 0, 0), (15.9, 153, 0), (17, 0, 0) })
     {
         FeedbackFrame grips = engine.Compute(At(time), settings, DrivingState.Inactive, null, 0, 0, 0, 0);
         Assert(Math.Abs(grips.LeftActuator - left) <= 1 && Math.Abs(grips.RightActuator - right) <= 1, $"grips at {time} s: {grips}");

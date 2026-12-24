@@ -30,8 +30,9 @@ finger, the default), **Wall** (the pedal pushes back the whole time) or **Off**
   - **Left grip:** too much brake.
   - **Left grip, pulsing:** understeer.
   - **Both grips:** oversteer, on or off the throttle.
+  - **Left grip, on the throttle:** you are on the rev limiter, so shift up. Only plays when none of the others do, and never in top gear or below 50 km/h.
 
-  All get stronger the further past the limit you are. The first two follow the pedal warnings above, also with pedal feedback off.
+  All but the last get stronger the further past the limit you are. The first two follow the pedal warnings above, also with pedal feedback off.
 - **Vanilla** plays only AMS 2's own rumble.
 
 The **lightbar** has three lights you can switch on separately. If several apply at once, the first in this list wins:
