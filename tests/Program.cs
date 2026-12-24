@@ -78,39 +78,41 @@ Check("Focused: a slide plays in both grips, and no warning hides it", () =>
     Assert(Near(new SlipDrive(new AppSettings { VibrationPercent = 50 }).Run(0.05, slip: 0, throttle: 0, angle: 0.172f), 128, 128),
         "strength at 50%");
 
-    // A big slide under a light lock stays as it is, a small one shows between the pulses of a full lock.
+    // A lock is steady and only adds to a small slide's left grip.
     var locked = new SlipDrive(new AppSettings());
     locked.Run(0.1, slip: -0.25f, throttle: 0, brake: 0.8f, angle: 0.172f);
     Assert(locked.Engine.BrakeSlip is { Active: true }, "no lock");
-    int pulses = 0;
-    for (int step = 0; step < 250; step++)
-    {
-        FeedbackFrame frame = locked.Run(0.002, slip: -0.25f, throttle: 0, brake: 0.8f, angle: 0.172f);
-        Assert(Near(frame, 255, 255), $"a lock changed a big slide: {frame}");
-    }
-    byte previous = 0;
-    for (int step = 0; step < 250; step++)
-    {
-        FeedbackFrame frame = locked.Run(0.002, slip: -0.7f, throttle: 0, brake: 0.8f, angle: 0.122f);
-        Assert(Near(frame, 255, 115) || Near(frame, 68, 115), $"full lock in a small slide: {frame}");
-        if (step > 0 && frame.LeftActuator > previous) pulses++;
-        previous = frame.LeftActuator;
-    }
-    Assert(pulses == 3, $"{pulses} pulses in a second");
-
-    // Understeer is the same effect, at the strength of whichever end slides more.
-    // A rear slide of 1.8 is halfway: 60% left, 70% right.
-    var grips = new GripVibration();
-    foreach ((float rear, float? front, float large, float small) in new (float, float?, float, float)[]
-             { (0f, 0f, 0.2f, 0.4f), (0f, 1f, 1f, 1f), (1.8f, 0.25f, 0.6f, 0.7f), (1.8f, 1f, 1f, 1f), (1.8f, null, 0.6f, 0.7f), (0f, null, 0f, 0f) })
-    {
-        (float Large, float Small) level = grips.Compute(At(1), null, null, rear, front);
-        Assert(Math.Abs(level.Large - large) < 0.001f && Math.Abs(level.Small - small) < 0.001f, $"rear {rear}, front {front}: {level}");
-    }
+    foreach ((float slip, float angle, int left, int right) in new[] { (-0.25f, 0.172f, 255, 255), (-0.7f, 0.122f, 255, 115) })
+        for (int step = 0; step < 250; step++)
+        {
+            FeedbackFrame frame = locked.Run(0.002, slip, throttle: 0, brake: 0.8f, angle: angle);
+            Assert(Near(frame, left, right), $"lock at {slip} in a slide of {angle}: {frame}");
+        }
 
     car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Vanilla });
     FeedbackFrame quiet = car.RunUntilWarning(slip: 0.4f);
     Assert(quiet is { LeftActuator: 0, RightActuator: 0 }, $"Vanilla: {quiet}");
+});
+
+Check("Focused: understeer pulses in the left grip, over a rear slide too", () =>
+{
+    // Half strength is 60% left. A rear slide of 1.5 is just past its start: 24% left, 43% right.
+    foreach ((float rear, float between, float small) in new[] { (0f, 0f, 0f), (1.5f, 0.236f, 0.427f) })
+    {
+        var grips = new GripVibration();
+        int pulses = 0;
+        float previous = 0f;
+        for (int step = 0; step < 250; step++)
+        {
+            (float Large, float Small) level = grips.Compute(At(1 + step * 0.004), null, null, rear, 0.5f);
+            Assert(Math.Abs(level.Small - small) < 0.001f
+                && (Math.Abs(level.Large - 0.6f) < 0.001f || Math.Abs(level.Large - between) < 0.001f), $"rear slide {rear}: {level}");
+            if (level.Large > previous && level.Large > 0.5f) pulses++;
+            previous = level.Large;
+        }
+        Assert(pulses == 3, $"{pulses} pulses in a second");
+        Assert(grips.Compute(At(2.1), null, null, 0f, null) == (0f, 0f), "didn't end with the warning");
+    }
 });
 
 Check("Focused: wheelspin doesn't move where a slide starts", () =>
@@ -180,9 +182,9 @@ Check("A test plays one effect, times out, and yields to driving for good", () =
     Assert(engine.Compute(At(5.1), settings, DrivingState.Driving, null, 0, 0, 0, 0).LeftActuator == 0, "test played while driving");
     Assert(engine.Compute(At(5.2), settings, DrivingState.Inactive, null, 0, 0, 0, 0) == FeedbackFrame.Off, "test resumed");
 
-    // Throttle, brake and slide, each at half its size.
+    // Throttle, brake, understeer and slide, each at half its size. Understeer is off again 0.2 s into its pulse.
     preview.Start(PreviewEffect.FocusedVibration, At(5.3));
-    foreach ((double time, int left, int right) in new[] { (6.3, 0, 178), (7.5, 0, 0), (8.7, 153, 0), (11.1, 153, 178), (12.2, 0, 0) })
+    foreach ((double time, int left, int right) in new[] { (6.3, 0, 178), (7.5, 0, 0), (8.7, 153, 0), (11.1, 153, 0), (11.3, 0, 0), (13.5, 153, 178), (14.6, 0, 0) })
     {
         FeedbackFrame grips = engine.Compute(At(time), settings, DrivingState.Inactive, null, 0, 0, 0, 0);
         Assert(Math.Abs(grips.LeftActuator - left) <= 1 && Math.Abs(grips.RightActuator - right) <= 1, $"grips at {time} s: {grips}");

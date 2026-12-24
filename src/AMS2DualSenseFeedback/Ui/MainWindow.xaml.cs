@@ -139,7 +139,8 @@ internal sealed partial class MainWindow : Window
             {
                 GripEffect.Throttle => "Too much throttle",
                 GripEffect.Brake => "Too much brake",
-                GripEffect.Slide => "Oversteer or understeer",
+                GripEffect.Understeer => "Understeer",
+                GripEffect.Slide => "Oversteer",
                 _ => "…"
             }));
         LightsRow.ShowTest(canTest && Lightbar.Chosen(_settings).Length != 0,
@@ -204,8 +205,9 @@ internal sealed partial class MainWindow : Window
         VibrationModeRow.ShowHelp(
             "**Focused:** the grips stay silent unless you should react. AMS 2’s own rumble is ignored.\n" +
             "• **Right grip:** too much throttle.\n" +
-            "• **Left grip, pulsing:** too much brake.\n" +
-            "• **Both grips:** oversteer or understeer, on or off the throttle.\n" +
+            "• **Left grip:** too much brake.\n" +
+            "• **Left grip, pulsing:** understeer.\n" +
+            "• **Both grips:** oversteer, on or off the throttle.\n" +
             "All get stronger the further you are past the limit. The first two follow the same warnings as the pedals, also with " +
             "pedal feedback off.\n\n" +
             "**Vanilla:** only AMS 2’s own rumble.");

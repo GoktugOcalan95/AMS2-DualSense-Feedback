@@ -27,8 +27,9 @@ finger, the default), **Wall** (the pedal pushes back the whole time) or **Off**
 
 - **Focused** (the default) ignores AMS 2's own rumble and is silent unless you should react:
   - **Right grip:** too much throttle.
-  - **Left grip, pulsing:** too much brake.
-  - **Both grips:** oversteer or understeer, on or off the throttle.
+  - **Left grip:** too much brake.
+  - **Left grip, pulsing:** understeer.
+  - **Both grips:** oversteer, on or off the throttle.
 
   All get stronger the further past the limit you are. The first two follow the pedal warnings above, also with pedal feedback off.
 - **Vanilla** plays only AMS 2's own rumble.

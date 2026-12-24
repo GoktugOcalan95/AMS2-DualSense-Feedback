@@ -2,18 +2,19 @@ using System.Diagnostics;
 
 namespace AMS2DualSenseFeedback.Haptics;
 
-internal enum GripEffect { Throttle, Brake, Slide }
+internal enum GripEffect { Throttle, Brake, Understeer, Slide }
 
 // The Focused mode: which motor runs says what is wrong, its strength how much.
 // Too much throttle is the small motor, in the right grip next to R2. Too much
-// brake is the large one, in the left grip next to L2, and a slide of either end is both. All
-// sizes run from 0, where an effect starts, to 1. Chosen by hand in the effect
-// tester, where a small motor on its own couldn't be felt pulsing faster than twice
+// brake is the large one, in the left grip next to L2, understeer pulses it, and a rear
+// slide is both. All sizes run from 0, where an effect starts, to 1. Chosen by hand in the
+// effect tester, where a small motor on its own couldn't be felt pulsing faster than twice
 // a second, and changes in it couldn't be felt at all while the large one ran.
 internal sealed class GripVibration
 {
-    // The brake pulses, to stand out from a slide.
-    private const double BrakeCycleSeconds = 1 / 3d;
+    // Understeer pulses rather than the brake, because its warnings last long enough for a
+    // second pulse more often.
+    private const double UndersteerCycleSeconds = 1 / 3d;
     private const float LargeMin = 0.20f, LargeMax = 1.00f;
     // The small motor feels weaker.
     private const float SmallMin = 0.40f, SmallMax = 1.00f;
@@ -26,9 +27,9 @@ internal sealed class GripVibration
 
     // The test plays each effect in turn, growing from its weakest to its strongest.
     private const double TestEffectSeconds = 2, TestPauseSeconds = 0.4;
-    public const double TestSeconds = 3 * TestEffectSeconds + 2 * TestPauseSeconds;
+    public const double TestSeconds = 4 * TestEffectSeconds + 3 * TestPauseSeconds;
 
-    private long? _brakingSince;
+    private long? _understeerSince;
     private bool _sliding;
 
     // Throttle, brake and understeer are how far past the limit each one is, or null without a
@@ -37,8 +38,7 @@ internal sealed class GripVibration
     {
         _sliding = rearSlide >= (_sliding ? SlideEnd : SlideStart);
         float? slide = _sliding ? Math.Clamp((rearSlide - SlideStart) / (SlideFull - SlideStart), 0f, 1f) : null;
-        // Front and rear slides share one effect.
-        return Play(now, throttle, brake, slide > understeer ? slide : understeer ?? slide);
+        return Play(now, throttle, brake, understeer, slide);
     }
 
     // So a slide cut off by a pause has to pass the start again.
@@ -47,7 +47,8 @@ internal sealed class GripVibration
     public (float Large, float Small) Test(long now, float progress)
     {
         (GripEffect Effect, float Size)? tested = InTest(progress);
-        return Play(now, SizeOf(GripEffect.Throttle), SizeOf(GripEffect.Brake), SizeOf(GripEffect.Slide));
+        return Play(now, SizeOf(GripEffect.Throttle), SizeOf(GripEffect.Brake), SizeOf(GripEffect.Understeer),
+            SizeOf(GripEffect.Slide));
 
         float? SizeOf(GripEffect effect) => tested is { } t && t.Effect == effect ? t.Size : null;
     }
@@ -61,15 +62,16 @@ internal sealed class GripVibration
         return size > 1 ? null : ((GripEffect)index, (float)size);
     }
 
-    private (float Large, float Small) Play(long now, float? throttle, float? brake, float? slide)
+    private (float Large, float Small) Play(long now, float? throttle, float? brake, float? understeer, float? slide)
     {
-        if (brake is null) _brakingSince = null;
-        else _brakingSince ??= now;
-        bool pulse = _brakingSince is { } since
-            && (now - since) / (double)Stopwatch.Frequency % BrakeCycleSeconds < BrakeCycleSeconds / 2;
-        return (MathF.Max(Level(pulse ? brake : null, LargeMin, LargeMax), Level(slide, LargeMin, LargeMax)),
-            MathF.Max(Level(throttle, SmallMin, SmallMax), Level(slide, SmallMin, SmallMax)));
+        if (understeer is null) _understeerSince = null;
+        else _understeerSince ??= now;
+        bool pulse = _understeerSince is { } since
+            && (now - since) / (double)Stopwatch.Frequency % UndersteerCycleSeconds < UndersteerCycleSeconds / 2;
+        return (Strongest(LargeMin, LargeMax, brake, pulse ? understeer : null, slide),
+            Strongest(SmallMin, SmallMax, throttle, slide));
     }
 
-    private static float Level(float? size, float min, float max) => size is { } s ? min + (max - min) * s : 0f;
+    private static float Strongest(float min, float max, params float?[] sizes)
+        => sizes.Max() is { } size ? min + (max - min) * size : 0f;
 }

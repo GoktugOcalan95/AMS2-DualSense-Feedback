@@ -94,7 +94,7 @@ internal sealed class UndersteerDetector
         (float Excess, float FrontAngle)? reading = Read(t);
         (Excess, float frontAngle) = reading ?? default;
         // Grass and gravel say nothing about the limit on tarmac. The brake warning says to
-        // ease off too, and the steady rumble would hide its pulses.
+        // ease off too, and its steady rumble would fill the gaps between the understeer pulses.
         bool silent = reading is null || brakeWarning || OffTrack(t);
         if (Active)
         {
