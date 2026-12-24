@@ -103,6 +103,21 @@ internal static class UndersteerChecks
                             $"{car}, too much {tooMuch}, at {kmh} km/h: {drive.Ratio(speed)}, not {wanted}");
                     }
                 }
+
+            // The driver straightens up at the end of every corner, so only its first part is steady.
+            // That gives a rough ratio, which whole steady corners then replace.
+            var quick = new Drive(SlipPrior.Slick);
+            for (int corner = 0; corner < 8; corner++)
+            {
+                float speed = (60 + corner * 10) / 3.6f, yaw = 0.4f * 9.81f / speed, steering = Neutral.Steering(speed, yaw);
+                quick.Until(true, 0.9, t => new Moment(speed, yaw * Straightening(t - 0.2), steering * Straightening(t)));
+                quick.Warns(0.2, new Moment(speed, 0f, 0f));
+            }
+            Assert(Math.Abs(quick.Ratio(130 / 3.6f) / 5.9f - 1) < 0.10f, $"quick start: {quick.Ratio(130 / 3.6f)}, not 5.9");
+            quick.Learn(Neutral, 40);
+            Assert(Math.Abs(quick.Ratio(130 / 3.6f) / 5.9f - 1) < 0.02f, $"after the quick start: {quick.Ratio(130 / 3.6f)}, not 5.9");
+
+            static float Straightening(double t) => 1f - 0.8f * (float)Math.Clamp((t - 0.5) / 0.3, 0, 1);
         });
 
         check("Understeer: silent unless the front tyres are at their limit on tarmac", () =>

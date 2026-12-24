@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace AMS2DualSenseFeedback.Haptics;
 
 // Learns how much steering a car needs in calm cornering, in absolute values:
@@ -5,6 +7,8 @@ namespace AMS2DualSenseFeedback.Haptics;
 // more steering the car needs as speed rises. It learns from the averages of whole pieces
 // of a corner, and only where steering and turning are both steady: the car follows the
 // steering with a delay, so while they change the ratio reads too low or too high.
+// Whole steady pieces are rare in some cars, so until there are enough it makes do with the
+// steady parts of the others. Those come sooner but give a rougher ratio.
 internal sealed class SteeringRatio
 {
     // Clean frames are taken at about 60 Hz, so this is about 0.25 s.
@@ -26,18 +30,21 @@ internal sealed class SteeringRatio
 
     private readonly Piece[] _pieces = new Piece[MaxPieces];
     private int _count, _next;
+    // Only until there are enough whole pieces.
+    private readonly List<Piece> _parts = [];
 
     private readonly List<Piece> _frames = [];
     private bool _left;
     private double _pieceStart, _lastFrame;
 
-    public bool Ready => _count >= PiecesToLearn;
+    public bool Ready => _count >= PiecesToLearn || _parts.Count >= PiecesToLearn;
     public float C1 { get; private set; }
     public float C2 { get; private set; }
 
     public void Reset()
     {
         _count = _next = 0;
+        _parts.Clear();
         _frames.Clear();
         C1 = C2 = 0f;
     }
@@ -59,20 +66,42 @@ internal sealed class SteeringRatio
     {
         if (_frames.Count == 0 || (left == _left && time >= _lastFrame && time - _lastFrame <= MaxGapSeconds
             && time - _pieceStart <= MaxPieceSeconds)) return;
-        if (_frames.Count >= MinPieceFrames && Steady())
+        if (_frames.Count >= MinPieceFrames)
         {
-            _pieces[_next] = Average(0, _frames.Count);
-            _next = (_next + 1) % MaxPieces;
-            _count = Math.Min(_count + 1, MaxPieces);
-            if (Ready) Fit();
+            if (_count < PiecesToLearn) AddSteadyParts();
+            if (Steady(0, _frames.Count))
+            {
+                _pieces[_next] = Average(0, _frames.Count);
+                _next = (_next + 1) % MaxPieces;
+                _count = Math.Min(_count + 1, MaxPieces);
+            }
+            if (_count >= PiecesToLearn) Fit(_pieces.AsSpan(0, _count));
+            else if (Ready) Fit(CollectionsMarshal.AsSpan(_parts));
         }
         _frames.Clear();
     }
 
-    private bool Steady()
+    private void AddSteadyParts()
     {
-        int quarter = _frames.Count / 4;
-        Piece all = Average(0, _frames.Count), first = Average(0, quarter), last = Average(_frames.Count - quarter, quarter);
+        const int step = MinPieceFrames / 4;
+        for (int start = 0; start + MinPieceFrames <= _frames.Count;)
+        {
+            int count = MinPieceFrames;
+            if (!Steady(start, count))
+            {
+                start += step;
+                continue;
+            }
+            while (start + count < _frames.Count && Steady(start, count + 1)) count++;
+            _parts.Add(Average(start, count));
+            start += count;
+        }
+    }
+
+    private bool Steady(int start, int count)
+    {
+        int quarter = count / 4;
+        Piece all = Average(start, count), first = Average(start, quarter), last = Average(start + count - quarter, quarter);
         return Math.Abs(last.Steering - first.Steering) < MaxChange * all.Steering
             && Math.Abs(last.Curvature - first.Curvature) < MaxChange * all.Curvature;
     }
@@ -90,14 +119,14 @@ internal sealed class SteeringRatio
     }
 
     // Least squares, repeated so that pieces which don't fit, such as understeer, count less.
-    private void Fit()
+    private void Fit(ReadOnlySpan<Piece> pieces)
     {
         const double prior1 = 1 / (C1Spread * C1Spread), prior2 = 1 / (C2Spread * C2Spread);
         double c1 = C1Prior, c2 = C2Prior;
         for (int round = 0; round < FitRounds; round++)
         {
             double a = prior1, b = 0, c = prior2, u = C1Prior * prior1, v = C2Prior * prior2;
-            foreach (Piece piece in _pieces.AsSpan(0, _count))
+            foreach (Piece piece in pieces)
             {
                 double error = (piece.Steering - c1 * piece.Curvature - c2 * piece.Lateral) / TypicalError;
                 double weight = 1 / (1 + error * error) / (TypicalError * TypicalError);
