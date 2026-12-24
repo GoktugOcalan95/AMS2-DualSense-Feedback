@@ -101,6 +101,7 @@ internal sealed unsafe class Ams2SharedMemoryReader(string mapName = "$pcars2$")
             UnfilteredBrake = page->UnfilteredBrake,
             Clutch = page->Clutch,
             Steering = page->Steering,
+            UnfilteredSteering = page->UnfilteredSteering,
             EngineTorque = page->EngineTorque,
             LocalVelocity = Vector(page->LocalVelocity),
             AngularVelocity = Vector(page->AngularVelocity),

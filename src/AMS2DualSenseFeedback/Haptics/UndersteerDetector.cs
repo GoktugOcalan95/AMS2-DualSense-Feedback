@@ -22,7 +22,7 @@ internal sealed class UndersteerDetector
     // Excess and front slip angle, where 1 is the tyre type's assumed limit. The angle keeps
     // countersteer and changes of direction out: the car turns less than steered there too,
     // but with the front tyres well below their limit.
-    private const float EngageExcess = 0.45f, ReleaseExcess = 0.35f, FullExcess = 0.80f;
+    private const float EngageExcess = 0.40f, ReleaseExcess = 0.30f, FullExcess = 0.65f;
     private const float EngageAngle = 1.15f, ReleaseAngle = 1.0f;
     private const double PersistSeconds = 0.100, MinHoldSeconds = 0.100;
     // One update adds at most a ~64 Hz frame, so a stalled packet cannot engage on its own.
@@ -30,6 +30,8 @@ internal sealed class UndersteerDetector
     // While yaw still grows this much, the car is only following the steering with its usual delay.
     private const double GrowthSeconds = 0.100;
     private const float MaxGrowth = 0.05f;
+    // A front wheel on a kerb makes the car turn less for a moment, whatever the driver does.
+    private const double KerbSeconds = 0.200;
 
     private readonly SteeringRatio _ratio = new();
     private readonly Queue<(double Time, float Yaw)> _yaws = new();
@@ -40,6 +42,7 @@ internal sealed class UndersteerDetector
     private float _steering;
     private double _aboveSeconds;
     private double _engagedAt;
+    private double _kerbUntil;
 
     public UndersteerDetector(SlipPrior prior) => Reset(prior);
 
@@ -58,7 +61,7 @@ internal sealed class UndersteerDetector
         _prior = prior;
         _ratio.Reset();
         _started = false;
-        _lastFrame = double.NegativeInfinity;
+        _lastFrame = _kerbUntil = double.NegativeInfinity;
         Release();
         Excess = 0f;
     }
@@ -76,7 +79,7 @@ internal sealed class UndersteerDetector
             Release();
             _yaws.Clear();
             _steering = t.Steering;
-            _lastFrame = double.NegativeInfinity;
+            _lastFrame = _kerbUntil = double.NegativeInfinity;
         }
         _started = true;
         _lastTime = time;
@@ -93,9 +96,10 @@ internal sealed class UndersteerDetector
 
         (float Excess, float FrontAngle)? reading = Read(t);
         (Excess, float frontAngle) = reading ?? default;
+        if (Kerb(t.Terrain.FrontLeft) || Kerb(t.Terrain.FrontRight)) _kerbUntil = time + KerbSeconds;
         // Grass and gravel say nothing about the limit on tarmac. The brake warning says to
         // ease off too, and its steady rumble would fill the gaps between the understeer pulses.
-        bool silent = reading is null || brakeWarning || OffTrack(t);
+        bool silent = reading is null || brakeWarning || OffTrack(t) || time < _kerbUntil;
         if (Active)
         {
             if (silent || ((Excess < ReleaseExcess || frontAngle < ReleaseAngle) && time - _engagedAt >= MinHoldSeconds))
@@ -159,6 +163,9 @@ internal sealed class UndersteerDetector
     // Dirt tyres are made for these surfaces.
     private bool OffTrack(TelemetrySnapshot t)
         => _prior != SlipPrior.Dirt && (Loose(t.Terrain.FrontLeft) || Loose(t.Terrain.FrontRight));
+
+    // Rumble strips and drains.
+    private static bool Kerb(uint terrain) => terrain is 10 or 11 or 25 or 40 or 41;
 
     // Grass, gravel, sand and dirt, as numbered in AMS 2's SharedMemory.h.
     private static bool Loose(uint terrain)

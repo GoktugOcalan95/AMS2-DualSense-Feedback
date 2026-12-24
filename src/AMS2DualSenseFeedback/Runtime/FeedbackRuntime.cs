@@ -166,7 +166,8 @@ internal sealed class FeedbackRuntime : IDisposable
 
                 if (snapshot is not null && snapshot != captured)
                 {
-                    _capture()?.TryWrite(snapshot, driving, nativeLarge, nativeSmall, frame, _engine.Slip,
+                    _capture()?.TryWrite(snapshot, driving, new ControllerInput(bridge?.StickX ?? 0, bridge?.StickY ?? 0,
+                        bridge?.LeftTrigger ?? 0, bridge?.RightTrigger ?? 0), nativeLarge, nativeSmall, frame, _engine.Slip,
                         _engine.BrakeSlip, _engine.Understeer, _engine.ShiftRpm, settings);
                     captured = snapshot;
                 }

@@ -11,6 +11,10 @@ using AMS2DualSenseFeedback.Telemetry;
 
 namespace AMS2DualSenseFeedback.Diagnostics;
 
+// The left stick and triggers as the controller sends them, before AMS 2's controller settings.
+// The game's own "unfiltered" values can already include those.
+internal readonly record struct ControllerInput(short StickX, short StickY, byte LeftTrigger, byte RightTrigger);
+
 // Streams one row per telemetry update to a .csv.gz on its own thread. A full
 // queue drops rows (counted in capture_dropped) rather than delay feedback.
 internal sealed class TelemetryCapture
@@ -41,6 +45,7 @@ internal sealed class TelemetryCapture
         ("brake_unfiltered", r => Number(r.T.UnfilteredBrake)),
         ("clutch", r => Number(r.T.Clutch)),
         ("steering", r => Number(r.T.Steering)),
+        ("steering_unfiltered", r => Number(r.T.UnfilteredSteering)),
         ("engine_torque", r => Number(r.T.EngineTorque, "F2")),
         .. Axes("local_v", t => t.LocalVelocity),
         .. Axes("local_av", t => t.AngularVelocity),
@@ -67,6 +72,10 @@ internal sealed class TelemetryCapture
         ("track", r => Quoted(r.T.Session.Track)),
         ("track_variation", r => Quoted(r.T.Session.TrackVariation)),
         .. PerWheel("tyre_compound", t => t.Session.TyreCompound, Quoted),
+        ("controller_stick_x", r => Number(r.Input.StickX / 32767f)),
+        ("controller_stick_y", r => Number(r.Input.StickY / 32767f)),
+        ("controller_l2", r => Number(r.Input.LeftTrigger / 255f)),
+        ("controller_r2", r => Number(r.Input.RightTrigger / 255f)),
         ("native_large", r => Text(r.NativeLarge)),
         ("native_small", r => Text(r.NativeSmall)),
         ("output_left", r => Text(r.Output.LeftActuator)),
@@ -126,7 +135,7 @@ internal sealed class TelemetryCapture
     }
 
     // Called by the output thread only.
-    public void TryWrite(TelemetrySnapshot telemetry, DrivingState driving, byte nativeLarge, byte nativeSmall,
+    public void TryWrite(TelemetrySnapshot telemetry, DrivingState driving, in ControllerInput input, byte nativeLarge, byte nativeSmall,
         in FeedbackFrame output, SlipReading? slip, BrakeReading? brakeSlip, UndersteerReading? understeer,
         float? shiftRpm, AppSettings settings)
     {
@@ -139,7 +148,7 @@ internal sealed class TelemetryCapture
             Interlocked.Add(ref _recordedTicks, _previousAt == 0 ? 0 : at - _previousAt);
         _previousAt = at;
         var row = new Row(telemetry, driving, (at - _startedAt) / (double)Stopwatch.Frequency, delta,
-            nativeLarge, nativeSmall, output, slip, brakeSlip, understeer, shiftRpm, settings, _dropped);
+            input, nativeLarge, nativeSmall, output, slip, brakeSlip, understeer, shiftRpm, settings, _dropped);
         if (!_pending.Writer.TryWrite(row))
             _dropped++;
     }
@@ -224,6 +233,6 @@ internal sealed class TelemetryCapture
     ];
 
     private sealed record Row(TelemetrySnapshot T, DrivingState Driving, double Seconds, double DeltaMilliseconds,
-        byte NativeLarge, byte NativeSmall, FeedbackFrame Output, SlipReading? Slip, BrakeReading? BrakeSlip,
+        ControllerInput Input, byte NativeLarge, byte NativeSmall, FeedbackFrame Output, SlipReading? Slip, BrakeReading? BrakeSlip,
         UndersteerReading? Understeer, float? ShiftRpm, AppSettings Settings, long Dropped);
 }

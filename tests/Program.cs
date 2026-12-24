@@ -27,6 +27,7 @@ Check("The reader returns only complete new updates, from the header's offsets",
     view.Write(20, 3);
     view.Write(28 + 3 * 100 + 88, 7u);
     view.WriteArray(6444, Encoding.UTF8.GetBytes("McLaren 720S GT3"), 0, 16);
+    view.Write(6436, -0.75f);
     view.Write(6808, 5u);
     view.Write(6852, 7100f);
     view.Write(6880, 6);
@@ -44,7 +45,7 @@ Check("The reader returns only complete new updates, from the header's offsets",
     TelemetrySnapshot t = reader.TryReadNext() ?? throw new InvalidOperationException("missed an update");
     Assert(t.GameState == Ams2GameState.Playing && t.PitMode == Ams2PitMode.DrivingOutOfGarage, "state");
     Assert(t.LapsCompleted == 7 && t.Rpm == 7100f && t.GearCount == 6 && t.AntiLockActive && t.TractionControlSetting == 4, "car values");
-    Assert(t.LocalVelocity.Z == -61.5f && t.TyreRps.RearRight == 28.25f && t.RainDensity == 0.5f, "physics values");
+    Assert(t.LocalVelocity.Z == -61.5f && t.TyreRps.RearRight == 28.25f && t.RainDensity == 0.5f && t.UnfilteredSteering == -0.75f, "physics values");
     Assert(t.SuspensionTravel.FrontLeft == 0.031f && t.SuspensionVelocity.RearRight == -0.25f, "suspension");
     Assert(t.Session.CarName == "McLaren 720S GT3" && t.Session.TyreCompound.RearRight == "Slick", "names");
     Assert(reader.TryReadNext() is null, "returned the same update twice");
@@ -383,7 +384,7 @@ Check("A capture is a complete .csv.gz with matching columns", () =>
             {
                 ObservedTimestamp = Stopwatch.GetTimestamp(), Sequence = row * 2, Rpm = 6500.5f,
                 Session = Names("Car \"R\", Evo")
-            }, DrivingState.Driving, 10, 20, FeedbackFrame.Off, null, null, null, null, new AppSettings());
+            }, DrivingState.Driving, new ControllerInput(-32767, 0, 255, 51), 10, 20, FeedbackFrame.Off, null, null, null, null, new AppSettings());
         capture.Finish();
         using var text = new StreamReader(new GZipStream(File.OpenRead(path), CompressionMode.Decompress));
         string[] lines = text.ReadToEnd().Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
@@ -394,6 +395,7 @@ Check("A capture is a complete .csv.gz with matching columns", () =>
         string[] parts = lines[3].Split(',');
         Assert(parts.Length == header.Length + 1, $"{parts.Length} values for {header.Length} columns");
         Assert(parts[Array.IndexOf(header, "rpm")] == "6500.5", "rpm");
+        Assert(lines[3].Contains(",-1.00000,0.00000,1.00000,0.20000,10,20,"), "controller input");
         Assert(lines[3].Contains("\"Car \"\"R\"\", Evo\""), "car name isn't quoted");
     }
     finally { File.Delete(path); }

@@ -24,11 +24,16 @@ internal sealed class VirtualXboxBridge : IDisposable
     private int _smallMotor;
     private int _leftTrigger;
     private int _rightTrigger;
+    private int _stickX;
+    private int _stickY;
 
     public byte LargeMotor => (byte)Volatile.Read(ref _largeMotor);
     public byte SmallMotor => (byte)Volatile.Read(ref _smallMotor);
     public byte LeftTrigger => (byte)Volatile.Read(ref _leftTrigger);
     public byte RightTrigger => (byte)Volatile.Read(ref _rightTrigger);
+    // The left stick, for captures.
+    public short StickX => (short)Volatile.Read(ref _stickX);
+    public short StickY => (short)Volatile.Read(ref _stickY);
     public DualSenseDeviceInfo DeviceInfo => _physical.Info;
 
     // The controller stopped sending input. The bridge can't recover; replace it.
@@ -78,6 +83,8 @@ internal sealed class VirtualXboxBridge : IDisposable
                 Interlocked.Exchange(ref _lastValidInputAt, Stopwatch.GetTimestamp());
                 Volatile.Write(ref _leftTrigger, input.LeftTrigger);
                 Volatile.Write(ref _rightTrigger, input.RightTrigger);
+                Volatile.Write(ref _stickX, input.LeftX);
+                Volatile.Write(ref _stickY, input.LeftY);
                 lock (_reportLock)
                 {
                     if (!_running) break;

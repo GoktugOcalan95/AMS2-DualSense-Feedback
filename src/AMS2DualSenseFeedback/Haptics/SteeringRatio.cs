@@ -3,13 +3,17 @@ namespace AMS2DualSenseFeedback.Haptics;
 // Learns how much steering a car needs in calm cornering, in absolute values:
 // steering = C1 * yaw / speed + C2 * speed * yaw. C1 is the steering ratio, C2 how much
 // more steering the car needs as speed rises. It learns from the averages of whole pieces
-// of a corner: the car follows the steering with a delay, which single frames would include.
+// of a corner, and only where steering and turning are both steady: the car follows the
+// steering with a delay, so while they change the ratio reads too low or too high.
 internal sealed class SteeringRatio
 {
     // Clean frames are taken at about 60 Hz, so this is about 0.25 s.
     private const int MinPieceFrames = 16;
     private const double MaxPieceSeconds = 1.5, MaxGapSeconds = 0.1;
-    private const int PiecesToLearn = 8, MaxPieces = 128;
+    private const int PiecesToLearn = 6, MaxPieces = 128;
+    // How much steering or curvature may change from the first to the last quarter of a piece,
+    // as a share of its average.
+    private const double MaxChange = 0.3;
 
     // What the ratio is assumed to be before anything is learned, and how sure that is.
     private const double C1Prior = 6, C1Spread = 1.5, C2Prior = 0.0005, C2Spread = 0.002;
@@ -17,15 +21,15 @@ internal sealed class SteeringRatio
     private const double TypicalError = 0.008;
     private const int FitRounds = 12;
 
+    // One clean frame, or the averages of several.
     private readonly record struct Piece(double Steering, double Curvature, double Lateral);
 
     private readonly Piece[] _pieces = new Piece[MaxPieces];
     private int _count, _next;
 
-    private int _frames;
+    private readonly List<Piece> _frames = [];
     private bool _left;
     private double _pieceStart, _lastFrame;
-    private Piece _sum;
 
     public bool Ready => _count >= PiecesToLearn;
     public float C1 { get; private set; }
@@ -33,7 +37,8 @@ internal sealed class SteeringRatio
 
     public void Reset()
     {
-        _count = _next = _frames = 0;
+        _count = _next = 0;
+        _frames.Clear();
         C1 = C2 = 0f;
     }
 
@@ -41,29 +46,47 @@ internal sealed class SteeringRatio
     public void Add(double time, float steering, float yaw, float speed, bool left)
     {
         ClosePiece(time, left);
-        if (_frames == 0)
+        if (_frames.Count == 0)
         {
             _pieceStart = time;
             _left = left;
-            _sum = default;
         }
-        _frames++;
         _lastFrame = time;
-        _sum = new(_sum.Steering + steering, _sum.Curvature + yaw / speed, _sum.Lateral + speed * yaw);
+        _frames.Add(new(steering, yaw / speed, speed * yaw));
     }
 
     private void ClosePiece(double time, bool left)
     {
-        if (_frames == 0 || (left == _left && time >= _lastFrame && time - _lastFrame <= MaxGapSeconds
+        if (_frames.Count == 0 || (left == _left && time >= _lastFrame && time - _lastFrame <= MaxGapSeconds
             && time - _pieceStart <= MaxPieceSeconds)) return;
-        if (_frames >= MinPieceFrames)
+        if (_frames.Count >= MinPieceFrames && Steady())
         {
-            _pieces[_next] = new(_sum.Steering / _frames, _sum.Curvature / _frames, _sum.Lateral / _frames);
+            _pieces[_next] = Average(0, _frames.Count);
             _next = (_next + 1) % MaxPieces;
             _count = Math.Min(_count + 1, MaxPieces);
             if (Ready) Fit();
         }
-        _frames = 0;
+        _frames.Clear();
+    }
+
+    private bool Steady()
+    {
+        int quarter = _frames.Count / 4;
+        Piece all = Average(0, _frames.Count), first = Average(0, quarter), last = Average(_frames.Count - quarter, quarter);
+        return Math.Abs(last.Steering - first.Steering) < MaxChange * all.Steering
+            && Math.Abs(last.Curvature - first.Curvature) < MaxChange * all.Curvature;
+    }
+
+    private Piece Average(int start, int count)
+    {
+        double steering = 0, curvature = 0, lateral = 0;
+        for (int i = start; i < start + count; i++)
+        {
+            steering += _frames[i].Steering;
+            curvature += _frames[i].Curvature;
+            lateral += _frames[i].Lateral;
+        }
+        return new(steering / count, curvature / count, lateral / count);
     }
 
     // Least squares, repeated so that pieces which don't fit, such as understeer, count less.

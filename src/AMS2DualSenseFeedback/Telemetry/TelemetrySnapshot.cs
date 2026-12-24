@@ -33,6 +33,7 @@ internal sealed class TelemetrySnapshot
     public float UnfilteredBrake { get; init; }
     public float Clutch { get; init; }
     public float Steering { get; init; }
+    public float UnfilteredSteering { get; init; }
     public float EngineTorque { get; init; }
     public Vector3 LocalVelocity { get; init; }
     public Vector3 AngularVelocity { get; init; }

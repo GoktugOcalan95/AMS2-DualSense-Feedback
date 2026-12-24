@@ -63,7 +63,7 @@ internal sealed class FeedbackEngine(EffectPreview preview)
 
         TelemetrySnapshot? driven = live ? telemetry : null;
         bool timeToShift = _shift.Update(driven, _slip.Reading?.Drivetrain ?? Drivetrain.Unknown);
-        LightColor light = _lightbar.Compute(now, settings, driven, timeToShift, understeer is not null);
+        LightColor light = _lightbar.Compute(now, settings, driven, timeToShift);
         if (test == PreviewEffect.Lights && Lightbar.InTest(settings, progress) is { } tested)
             light = Lightbar.Color(tested);
 

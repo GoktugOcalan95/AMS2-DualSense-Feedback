@@ -24,6 +24,7 @@ internal unsafe struct Ams2SharedMemoryPage
     [FieldOffset(28)] public fixed byte Participants[MaxParticipants * ParticipantInfo.Size];
     [FieldOffset(6428)] public float UnfilteredThrottle;
     [FieldOffset(6432)] public float UnfilteredBrake;
+    [FieldOffset(6436)] public float UnfilteredSteering;
     [FieldOffset(6444)] public fixed byte CarName[NameLength];
     [FieldOffset(6508)] public fixed byte CarClassName[NameLength];
     [FieldOffset(6576)] public fixed byte TrackLocation[NameLength];
