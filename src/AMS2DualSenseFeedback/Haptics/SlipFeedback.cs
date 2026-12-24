@@ -3,7 +3,8 @@ using AMS2DualSenseFeedback.Telemetry;
 
 namespace AMS2DualSenseFeedback.Haptics;
 
-internal sealed record SlipReading(bool Active, float CombinedSlip, float SlipScale, Drivetrain Drivetrain);
+internal sealed record SlipReading(bool Active, float CombinedSlip, float SlipScale, Drivetrain Drivetrain,
+    float RearSlide);
 
 internal sealed record BrakeReading(bool Active, BrakeSlipMode Mode, float FrontSlip, float RearSlip);
 
@@ -13,6 +14,9 @@ internal sealed class SlipFeedback
 {
     // How much of the learned slip limit starts the throttle warning.
     private const float ThrottleLimit = 1.05f;
+    // Combined slip where the throttle warning is strongest. In the recorded drives
+    // a typical warning peaks between 2 and 3.
+    private const float ThrottleFull = 4f;
     private const uint FormationLap = 4, Race = 5;
 
     private readonly KinematicSlipWall _throttle = new(SlipPrior.Slick);
@@ -27,9 +31,9 @@ internal sealed class SlipFeedback
     // Null unless the car is live.
     public BrakeReading? Brake { get; private set; }
 
-    // Whether each pedal should warn. Keeps learning whatever the settings are,
+    // How far past its limit each pedal is, from 0 to 1, or null without a warning. Keeps learning whatever the settings are,
     // so switching a warning on mid-session works at once.
-    public (bool Throttle, bool Brake) Update(long now, TelemetrySnapshot? telemetry, bool live)
+    public (float? Throttle, float? Brake) Update(long now, TelemetrySnapshot? telemetry, bool live)
     {
         if (telemetry is null || telemetry.GameState == Ams2GameState.FrontEnd)
         {
@@ -40,8 +44,8 @@ internal sealed class SlipFeedback
         }
         if (!live)
         {
-            if (_reading is { } last && last.CombinedSlip != 0)
-                _reading = last with { Active = false, CombinedSlip = 0 };
+            if (_reading is { } last && (last.CombinedSlip != 0 || last.RearSlide != 0))
+                _reading = last with { Active = false, CombinedSlip = 0, RearSlide = 0 };
             Brake = null;
             return default;
         }
@@ -51,7 +55,9 @@ internal sealed class SlipFeedback
             Detect(telemetry);
         }
         double time = Seconds(now);
-        return (_throttle.ActiveAt(time), _brake.ActiveAt(time));
+        const float start = KinematicSlipWall.EngageSlip * ThrottleLimit;
+        return (_throttle.ActiveAt(time) ? Math.Clamp((_throttle.CombinedSlip - start) / (ThrottleFull - start), 0f, 1f) : null,
+            _brake.ActiveAt(time) ? _brake.Severity : null);
     }
 
     private void Detect(TelemetrySnapshot t)
@@ -74,7 +80,8 @@ internal sealed class SlipFeedback
             t.LocalAcceleration.Z / 9.81f,
             t.TyreRps.FrontLeft, t.TyreRps.FrontRight, t.TyreRps.RearLeft, t.TyreRps.RearRight,
             t.Throttle, t.Brake, t.Gear), time, ThrottleLimit);
-        _reading = new SlipReading(_throttle.Active, _throttle.CombinedSlip, _throttle.SlipScale, _throttle.Drivetrain);
+        _reading = new SlipReading(_throttle.Active, _throttle.CombinedSlip, _throttle.SlipScale, _throttle.Drivetrain,
+            _throttle.RearSlide);
         _brake.Update(t, time, _throttle.Calibration);
         Brake = new BrakeReading(_brake.Active, _brake.Mode, _brake.FrontSlip, _brake.RearSlip);
     }

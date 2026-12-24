@@ -6,16 +6,14 @@ namespace AMS2DualSenseFeedback.Haptics;
 
 internal sealed class FeedbackEngine(EffectPreview preview)
 {
-    private const float VibrationTestLevel = 0.5f;
-    // Just above where the highest quiet threshold is fully open (1.5 x 15%).
-    private const float QuietTestPeak = 0.25f;
+    private const float VanillaTestLevel = 0.5f;
     // Pedal travel where the feedback tests start: 60% of R2, 50% of L2. The wall
     // pushes the finger back, so it needs a clear lift to end (45% and 35%), or it
     // would switch on and off by itself.
     private const byte ThrottleTestStart = 153, ThrottleTestEnd = 115;
     private const byte BrakeTestStart = 128, BrakeTestEnd = 89;
 
-    private readonly GameVibration _vibration = new();
+    private readonly GripVibration _grips = new();
     private readonly SlipFeedback _slip = new();
     private readonly ShiftLight _shift = new();
     private readonly Lightbar _lightbar = new();
@@ -34,17 +32,6 @@ internal sealed class FeedbackEngine(EffectPreview preview)
         (PreviewEffect test, float progress) = preview.Update(now, driving);
         bool live = driving is DrivingState.Driving or DrivingState.PitBox;
 
-        float large = live ? nativeLarge / 255f : 0f;
-        float small = live ? nativeSmall / 255f : 0f;
-        if (test == PreviewEffect.GameVibration)
-            large = small = VibrationTestLevel;
-        else if (test == PreviewEffect.QuietThreshold)
-            // Rises evenly after the multiplier, so the point where it becomes
-            // noticeable is the threshold itself.
-            large = small = settings.GameVibrationPercent == 0 ? 0f
-                : QuietTestPeak * progress / (settings.GameVibrationPercent / 100f);
-        (large, small) = _vibration.Process(now, large, small, settings);
-
         TriggerEffect throttle = live || test is PreviewEffect.ThrottleResistance or PreviewEffect.ThrottleFeedback
             ? PedalResistance.Effect(settings.ThrottleResistanceCurve, settings.ThrottleResistanceStrength, rightTrigger)
             : TriggerEffect.Off;
@@ -56,18 +43,21 @@ internal sealed class FeedbackEngine(EffectPreview preview)
             && rightTrigger >= (_throttleTestPressed ? ThrottleTestEnd : ThrottleTestStart);
         _brakeTestPressed = test == PreviewEffect.BrakeFeedback
             && leftTrigger >= (_brakeTestPressed ? BrakeTestEnd : BrakeTestStart);
-        (bool throttleSlips, bool brakeSlips) = _slip.Update(now, telemetry, live);
-        // The grip pulses come after the multiplier and threshold, so neither changes them.
-        Warn(_throttleWarning, throttleSlips || _throttleTestPressed, settings.ThrottleFeedbackType, ref throttle);
-        Warn(_brakeWarning, brakeSlips || _brakeTestPressed, settings.BrakeFeedbackType, ref brake);
+        (float? throttleSlip, float? brakeSlip) = _slip.Update(now, telemetry, live);
+        throttle = _throttleWarning.Compute(now, throttleSlip is not null || _throttleTestPressed, settings.ThrottleFeedbackType)
+            ?? throttle;
+        brake = _brakeWarning.Compute(now, brakeSlip is not null || _brakeTestPressed, settings.BrakeFeedbackType) ?? brake;
 
-        void Warn(PedalWarning warning, bool active, FeedbackType type, ref TriggerEffect pedal)
+        // The grips warn whatever the pedals are set to.
+        (float large, float small) = test switch
         {
-            (TriggerEffect? trigger, float gripLarge, float gripSmall) = warning.Compute(now, active, type);
-            pedal = trigger ?? pedal;
-            large = Combine(large, gripLarge);
-            small = Combine(small, gripSmall);
-        }
+            PreviewEffect.VanillaVibration => (VanillaTestLevel, VanillaTestLevel),
+            PreviewEffect.FocusedVibration => _grips.Test(now, progress),
+            _ when !live => default,
+            _ when settings.VibrationMode == VibrationMode.Vanilla => (nativeLarge / 255f, nativeSmall / 255f),
+            _ => _grips.Compute(now, Larger(throttleSlip, brakeSlip), _slip.Reading?.RearSlide ?? 0f)
+        };
+        float strength = settings.VibrationPercent / 100f;
 
         TelemetrySnapshot? driven = live ? telemetry : null;
         bool timeToShift = _shift.Update(driven, _slip.Reading?.Drivetrain ?? Drivetrain.Unknown);
@@ -75,11 +65,10 @@ internal sealed class FeedbackEngine(EffectPreview preview)
         if (test == PreviewEffect.Lights && Lightbar.InTest(settings, progress) is { } tested)
             light = Lightbar.Color(tested);
 
-        return new FeedbackFrame(ToByte(large), ToByte(small), brake, throttle, light);
+        return new FeedbackFrame(ToByte(large * strength), ToByte(small * strength), brake, throttle, light);
     }
 
-    // Adds two levels without ever passing 1.
-    private static float Combine(float a, float b) => 1f - (1f - a) * (1f - b);
+    private static float? Larger(float? a, float? b) => a is null || b > a ? b : a;
 
     private static byte ToByte(float level) => (byte)MathF.Round(Math.Clamp(level, 0f, 1f) * 255f);
 }

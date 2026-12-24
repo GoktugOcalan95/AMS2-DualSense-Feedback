@@ -76,6 +76,7 @@ internal sealed class TelemetryCapture
         ("slip_active", r => r.Slip is { Active: true } ? "1" : "0"),
         ("combined_slip", r => Number(r.Slip?.CombinedSlip ?? 0)),
         ("slip_scale", r => Number(r.Slip?.SlipScale ?? 0)),
+        ("rear_slide", r => Number(r.Slip?.RearSlide ?? 0)),
         ("drivetrain", r => (r.Slip?.Drivetrain ?? Drivetrain.Unknown).ToString()),
         ("throttle_feedback_type", r => r.Settings.ThrottleFeedbackType.ToString()),
         ("brake_slip_active", r => r.BrakeSlip is { Active: true } ? "1" : "0"),
@@ -83,6 +84,8 @@ internal sealed class TelemetryCapture
         ("brake_slip_front", r => Number(r.BrakeSlip?.FrontSlip ?? 0)),
         ("brake_slip_rear", r => Number(r.BrakeSlip?.RearSlip ?? 0)),
         ("brake_feedback_type", r => r.Settings.BrakeFeedbackType.ToString()),
+        ("vibration_mode", r => r.Settings.VibrationMode.ToString()),
+        ("vibration_percent", r => Text(r.Settings.VibrationPercent)),
         ("shift_rpm", r => Number(r.ShiftRpm ?? 0, "F0")),
         ("light_rgb", r => $"{r.Output.Light.Red:X2}{r.Output.Light.Green:X2}{r.Output.Light.Blue:X2}"),
         ("capture_dropped", r => Text(r.Dropped))

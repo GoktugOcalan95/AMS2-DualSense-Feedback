@@ -36,6 +36,8 @@ internal static class BrakeSlipChecks
         private readonly BrakeSlipDetector _detector = new();
         private double _time = 1;
 
+        public float Severity => _detector.Severity;
+
         // Seconds until the warning is in the wanted state, or NaN if it never is.
         public double Until(bool active, double seconds, Func<double, Car> car)
         {
@@ -71,6 +73,8 @@ internal static class BrakeSlipChecks
                 double onset = drive.Until(true, 1, Pulsing(turning));
                 Assert(onset is > 0.055 and < 0.070, $"started after {onset} s, not 60 ms");
                 Assert(double.IsNaN(drive.Until(false, 1, Pulsing(turning))), "dropped out between ABS pulses");
+                // Steering 0.15 is a fifth of the way from 0.10 to 0.35.
+                Assert(Math.Abs(drive.Severity - 0.2f) < 0.001f, $"severity {drive.Severity} at a light steering angle");
                 Assert(drive.Until(false, 1, Pulsing(release)) <= Frame, $"easing the {why} didn't end it at once");
             }
 

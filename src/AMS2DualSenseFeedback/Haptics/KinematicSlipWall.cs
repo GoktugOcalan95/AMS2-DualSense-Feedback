@@ -40,7 +40,7 @@ internal sealed class KinematicSlipWall
     // so sample-count windows mean the same thing at any packet rate.
     private const double FrameSeconds = 0.015;
     private const double StaleSeconds = 0.120;
-    private const float EngageSlip = 1.35f;
+    public const float EngageSlip = 1.35f;
     private const float ReleaseSlip = 0.95f;
     private const float PersistSeconds = 0.030f;
     // Each sample credits at most one ~64 Hz frame toward persistence, so a
@@ -56,6 +56,8 @@ internal sealed class KinematicSlipWall
     private const float OnsetSlipFloor = 0.03f;
     // Generic CG-to-rear-axle distance; the sign matches AMS 2's axes.
     private const float RearLever = 1.30f;
+    // The slip angle says little at walking pace.
+    private const float RearSlideSpeed = 30f; // km/h
     private const float PriorWeight = 5f;
 
     private const int EnvelopeSize = 300;
@@ -114,7 +116,11 @@ internal sealed class KinematicSlipWall
     public Drivetrain Drivetrain { get; private set; }
     // Combined slip S (1 = at the limit) and the learned slip limit.
     public float CombinedSlip { get; private set; }
+    // The rear slip angle alone (1 = at the learned limit), also off the throttle.
+    public float RearSlide { get; private set; }
     public float SlipScale => Math.Clamp(_multiplier * _prior.Kappa, 0.04f, 0.30f);
+
+    private float AngleLimit => Math.Clamp(_multiplier * _prior.Alpha, 0.04f, 0.30f);
 
     public WheelCalibration Calibration
     {
@@ -203,13 +209,14 @@ internal sealed class KinematicSlipWall
             kappa[i] = scalesReady ? (wheelSpeed[i] - ground) / MathF.Max(ground, 5f) : 0f;
         }
         float rearAngle = MathF.Abs(MathF.Atan2(vx - RearLever * yaw, vf));
+        RearSlide = speed >= RearSlideSpeed ? rearAngle / AngleLimit : 0f;
 
         float slip = 0f, slipEffective = 0f, slipAngle = 0f;
         bool kerb = false;
         if (scalesReady)
         {
             float kappa0 = SlipScale;
-            float alpha0 = Math.Clamp(_multiplier * _prior.Alpha, 0.04f, 0.30f);
+            float alpha0 = AngleLimit;
             if (Drivetrain != Drivetrain.Front)
             {
                 float k = AxleSlip(kappa[2], kappa[3], rearAngle, out kerb);
@@ -469,7 +476,7 @@ internal sealed class KinematicSlipWall
     private void ClearDetection()
     {
         Active = false;
-        CombinedSlip = 0f;
+        CombinedSlip = RearSlide = 0f;
         _aboveSeconds = 0f;
         _quietSince = double.NaN;
         _slipHistory.Clear();

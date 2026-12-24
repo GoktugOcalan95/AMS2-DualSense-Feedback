@@ -12,10 +12,12 @@ internal enum ResistanceStrength { Lightest, Lighter, Standard, Heavier, Heavies
 [JsonConverter(typeof(JsonStringEnumConverter<FeedbackType>))]
 internal enum FeedbackType { Off, Pulse, Wall }
 
+[JsonConverter(typeof(JsonStringEnumConverter<VibrationMode>))]
+internal enum VibrationMode { Vanilla, Focused }
+
 internal sealed record AppSettings
 {
-    public const int MaxGameVibrationPercent = 200;
-    public const double MaxQuietThresholdPercent = 15;
+    public const int MaxVibrationPercent = 200;
 
     public ResistanceCurve ThrottleResistanceCurve { get; init; } = ResistanceCurve.Progressive;
     public ResistanceStrength ThrottleResistanceStrength { get; init; } = ResistanceStrength.Standard;
@@ -23,8 +25,8 @@ internal sealed record AppSettings
     public ResistanceCurve BrakeResistanceCurve { get; init; } = ResistanceCurve.Progressive;
     public ResistanceStrength BrakeResistanceStrength { get; init; } = ResistanceStrength.Standard;
     public FeedbackType BrakeFeedbackType { get; init; } = FeedbackType.Pulse;
-    public int GameVibrationPercent { get; init; } = 100;
-    public double QuietThresholdPercent { get; init; } = 5;
+    public VibrationMode VibrationMode { get; init; } = VibrationMode.Focused;
+    public int VibrationPercent { get; init; } = 100;
     public bool ShiftLight { get; init; } = true;
     public bool TcLight { get; init; }
     public bool AbsLight { get; init; }
@@ -38,8 +40,8 @@ internal sealed record AppSettings
         BrakeResistanceCurve = Known(BrakeResistanceCurve, ResistanceCurve.Progressive),
         BrakeResistanceStrength = Known(BrakeResistanceStrength, ResistanceStrength.Standard),
         BrakeFeedbackType = Known(BrakeFeedbackType, FeedbackType.Pulse),
-        GameVibrationPercent = Math.Clamp(GameVibrationPercent, 0, MaxGameVibrationPercent),
-        QuietThresholdPercent = Math.Clamp(QuietThresholdPercent, 0, MaxQuietThresholdPercent)
+        VibrationMode = Known(VibrationMode, VibrationMode.Focused),
+        VibrationPercent = Math.Clamp(VibrationPercent, 0, MaxVibrationPercent)
     };
 
     private static T Known<T>(T value, T fallback) where T : struct, Enum

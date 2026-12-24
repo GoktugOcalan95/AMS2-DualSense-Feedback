@@ -24,7 +24,7 @@ internal sealed class BrakeSlipDetector
     private const double MinHoldSeconds = 0.100;
     private const double GapSeconds = 0.024;
 
-    private const float EngageSlip = 0.18f, ReleaseSlip = 0.12f;
+    private const float EngageSlip = 0.18f, ReleaseSlip = 0.12f, FullSlip = 0.60f;
     private const double LockupPersistSeconds = 0.030;
     private const double DownshiftBlankSeconds = 0.160;
     private const float LiftRelease = 0.15f;
@@ -33,7 +33,7 @@ internal sealed class BrakeSlipDetector
     private const float RegrowFactor = 1.15f;
 
     private const float TurnBrake = 0.25f;
-    private const float EngageSteering = 0.10f, ReleaseSteering = 0.07f;
+    private const float EngageSteering = 0.10f, ReleaseSteering = 0.07f, FullSteering = 0.35f;
     private const double TurnPersistSeconds = 0.060;
     // Bridges the gaps between ABS pulses, which are 7-36 ms.
     private const double AbsBridgeSeconds = 0.080;
@@ -57,6 +57,9 @@ internal sealed class BrakeSlipDetector
 
     public bool Active { get; private set; }
     public BrakeSlipMode Mode { get; private set; }
+    // How much a warning matters, from 0 to 1. ABS holds the slip steady, so there it
+    // is the steering: the more the car has to turn, the more the brake costs.
+    public float Severity { get; private set; }
     // 0 is rolling freely, 1 is locked.
     public float FrontSlip { get; private set; }
     public float RearSlip { get; private set; }
@@ -88,6 +91,10 @@ internal sealed class BrakeSlipDetector
         _lastTime = time;
         Mode = mode;
         (FrontSlip, RearSlip) = wheels.Ready ? AxleSlip(t, wheels) : default;
+
+        Severity = mode == BrakeSlipMode.AbsTurning
+            ? Between(EngageSteering, FullSteering, MathF.Abs(t.Steering))
+            : Between(EngageSlip, FullSlip, MathF.Max(FrontSlip, RearSlip));
 
         float speed = MathF.Abs(t.SpeedMetersPerSecond) * 3.6f;
         if (mode == BrakeSlipMode.AbsTurning) UpdateAbsTurning(t, time, dt, speed);
@@ -183,6 +190,9 @@ internal sealed class BrakeSlipDetector
         Active = false;
         _aboveSeconds = 0;
     }
+
+    private static float Between(float start, float full, float value)
+        => Math.Clamp((value - start) / (full - start), 0f, 1f);
 
     private static (float Front, float Rear) AxleSlip(TelemetrySnapshot t, in WheelCalibration wheels)
     {

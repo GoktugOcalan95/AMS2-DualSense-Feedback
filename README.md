@@ -16,12 +16,19 @@ a setting for what it does, and press **Test** to feel it while the game is paus
 Each pedal has a **resistance curve** (how the force changes as you press) and a **strength**.
 
 **Feedback** warns you through the pedal when easing off would help. Choose **Pulse** (the pedal taps your
-finger, the default), **Wall** (the pedal pushes back the whole time) or **Off**. Both grips pulse with either one:
+finger, the default), **Wall** (the pedal pushes back the whole time) or **Off**. It warns when:
 
 - **Throttle:** the driven tyres slide past their grip limit, with TC on or off. The app learns each car while you drive, and
   starts over with a new car, tyre type or session.
 - **Brake, without ABS:** a wheel starts to lock.
 - **Brake, with ABS:** ABS works while you steer. Braking in a straight line stays silent.
+
+**Vibration mode** decides what the grips do, and **Vibration strength** how strongly:
+
+- **Focused** (the default) ignores AMS 2's own rumble and is silent unless you should react. Pulses in both grips mean "ease off
+  the pedal": they follow the warnings above, also with pedal feedback off. A smooth rumble in the right grip means "the rear is
+  sliding", on or off the throttle. Both get stronger the further past the limit you are, and a pulse silences the rumble.
+- **Vanilla** plays only AMS 2's own rumble.
 
 The **lightbar** has three lights you can switch on separately. If several apply at once, the first in this list wins:
 

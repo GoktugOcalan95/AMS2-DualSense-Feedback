@@ -86,8 +86,9 @@
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Vibrations" />
-            <ui:SettingRow x:Name="VibrationRow" Margin="0,0,0,19" Hint="Strength of AMS 2’s own rumble" Title="Game vibration" />
-            <ui:SettingRow x:Name="QuietRow" Margin="0,0,0,18" Hint="Mutes rumble weaker than this" Title="Quiet threshold" />
+            <ui:SettingRow x:Name="VibrationModeRow" Margin="0,0,0,19" Hint="What the grips tell you" Title="Vibration mode" />
+            <ui:SettingRow x:Name="VibrationStrengthRow" Margin="0,0,0,18" HasTest="False" Hint="How strong the grips are"
+                           Title="Vibration strength" />
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Lightbar" />
