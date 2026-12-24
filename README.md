@@ -25,9 +25,12 @@ finger, the default), **Wall** (the pedal pushes back the whole time) or **Off**
 
 **Vibration mode** decides what the grips do, and **Vibration strength** how strongly:
 
-- **Focused** (the default) ignores AMS 2's own rumble and is silent unless you should react. Pulses in both grips mean "ease off
-  the pedal": they follow the warnings above, also with pedal feedback off. A smooth rumble in the right grip means "the rear is
-  sliding", on or off the throttle. Both get stronger the further past the limit you are, and a pulse silences the rumble.
+- **Focused** (the default) ignores AMS 2's own rumble and is silent unless you should react:
+  - **Right grip:** too much throttle.
+  - **Left grip, pulsing:** too much brake.
+  - **Both grips:** the rear slides, on or off the throttle.
+
+  All get stronger the further past the limit you are. The first two follow the pedal warnings above, also with pedal feedback off.
 - **Vanilla** plays only AMS 2's own rumble.
 
 The **lightbar** has three lights you can switch on separately. If several apply at once, the first in this list wins:

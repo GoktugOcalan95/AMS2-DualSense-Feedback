@@ -14,9 +14,9 @@ internal sealed class SlipFeedback
 {
     // How much of the learned slip limit starts the throttle warning.
     private const float ThrottleLimit = 1.05f;
-    // Combined slip where the throttle warning is strongest. In the recorded drives
-    // a typical warning peaks between 2 and 3.
-    private const float ThrottleFull = 4f;
+    // Combined slip where the throttle warning is strongest. In the recorded drives no
+    // warning that stayed below this turned into a slide of more than 10 degrees.
+    private const float ThrottleFull = 3f;
     private const uint FormationLap = 4, Race = 5;
 
     private readonly KinematicSlipWall _throttle = new(SlipPrior.Slick);

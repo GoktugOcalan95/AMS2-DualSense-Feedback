@@ -55,7 +55,7 @@ internal sealed class FeedbackEngine(EffectPreview preview)
             PreviewEffect.FocusedVibration => _grips.Test(now, progress),
             _ when !live => default,
             _ when settings.VibrationMode == VibrationMode.Vanilla => (nativeLarge / 255f, nativeSmall / 255f),
-            _ => _grips.Compute(now, Larger(throttleSlip, brakeSlip), _slip.Reading?.RearSlide ?? 0f)
+            _ => _grips.Compute(now, throttleSlip, brakeSlip, _slip.Reading?.RearSlide ?? 0f)
         };
         float strength = settings.VibrationPercent / 100f;
 
@@ -67,8 +67,6 @@ internal sealed class FeedbackEngine(EffectPreview preview)
 
         return new FeedbackFrame(ToByte(large * strength), ToByte(small * strength), brake, throttle, light);
     }
-
-    private static float? Larger(float? a, float? b) => a is null || b > a ? b : a;
 
     private static byte ToByte(float level) => (byte)MathF.Round(Math.Clamp(level, 0f, 1f) * 255f);
 }

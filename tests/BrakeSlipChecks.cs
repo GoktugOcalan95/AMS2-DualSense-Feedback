@@ -73,8 +73,8 @@ internal static class BrakeSlipChecks
                 double onset = drive.Until(true, 1, Pulsing(turning));
                 Assert(onset is > 0.055 and < 0.070, $"started after {onset} s, not 60 ms");
                 Assert(double.IsNaN(drive.Until(false, 1, Pulsing(turning))), "dropped out between ABS pulses");
-                // Steering 0.15 is a fifth of the way from 0.10 to 0.35.
-                Assert(Math.Abs(drive.Severity - 0.2f) < 0.001f, $"severity {drive.Severity} at a light steering angle");
+                // Steering 0.15 is a third of the way from 0.10 to 0.25.
+                Assert(Math.Abs(drive.Severity - 1 / 3f) < 0.001f, $"severity {drive.Severity} at a light steering angle");
                 Assert(drive.Until(false, 1, Pulsing(release)) <= Frame, $"easing the {why} didn't end it at once");
             }
 

@@ -33,7 +33,7 @@ internal sealed class BrakeSlipDetector
     private const float RegrowFactor = 1.15f;
 
     private const float TurnBrake = 0.25f;
-    private const float EngageSteering = 0.10f, ReleaseSteering = 0.07f, FullSteering = 0.35f;
+    private const float EngageSteering = 0.10f, ReleaseSteering = 0.07f, FullSteering = 0.25f;
     private const double TurnPersistSeconds = 0.060;
     // Bridges the gaps between ABS pulses, which are 7-36 ms.
     private const double AbsBridgeSeconds = 0.080;

@@ -65,34 +65,45 @@ Check("Vanilla plays AMS 2's rumble at the chosen strength, Focused ignores it",
     Assert(frame is { LeftActuator: 0, RightActuator: 0 }, $"Focused: {frame}");
 });
 
-Check("Focused: a rear slide off the throttle rumbles smoothly, and a warning pulse silences it", () =>
+Check("Focused: a slide plays in both grips, and no warning hides it", () =>
 {
-    // A new car's limit is 0.08 rad: 1.25, 1.44, 1.3, 2.1 and 1 times the limit.
-    // From 20% at 1.38 to 100% at 2, and once started it lasts to 1.2.
+    // A new car's limit is 0.08 rad: 1.25, 1.44, 1.3, 2.1 and 1 times the limit. From 1.38
+    // to 2 the left grip goes from 20% to 100%, the right from 40% to 100%. Once started it lasts to 1.2.
     var car = new SlipDrive(new AppSettings());
-    foreach ((float angle, int level) in new[] { (0.100f, 0), (0.115f, 70), (0.104f, 51), (0.168f, 255), (0.080f, 0) })
+    foreach ((float angle, int left, int right) in new[] { (0.100f, 0, 0), (0.115f, 70, 116), (0.104f, 51, 102), (0.168f, 255, 255), (0.080f, 0, 0) })
     {
         FeedbackFrame frame = car.Run(0.05, slip: 0, throttle: 0, angle: angle);
-        Assert(frame.LeftActuator == 0 && Math.Abs(frame.RightActuator - level) <= 1, $"slide of {angle}: {frame}");
+        Assert(Near(frame, left, right), $"slide of {angle}: {frame}");
     }
-    Assert(new SlipDrive(new AppSettings { VibrationPercent = 50 }).Run(0.05, slip: 0, throttle: 0, angle: 0.168f).RightActuator == 128,
+    Assert(Near(new SlipDrive(new AppSettings { VibrationPercent = 50 }).Run(0.05, slip: 0, throttle: 0, angle: 0.168f), 128, 128),
         "strength at 50%");
 
-    // Wheelspin in the same slide: both grips together, or silence between the pulses.
-    car = new SlipDrive(new AppSettings { ThrottleFeedbackType = FeedbackType.Off });
-    car.Run(0.1, slip: 0.4f, angle: 0.168f);
+    // A big slide under a light lock stays as it is, a small one shows between the pulses of a full lock.
+    var locked = new SlipDrive(new AppSettings());
+    locked.Run(0.1, slip: -0.25f, throttle: 0, brake: 0.8f, angle: 0.168f);
+    Assert(locked.Engine.BrakeSlip is { Active: true }, "no lock");
     int pulses = 0;
-    for (int step = 0; step < 50; step++)
+    for (int step = 0; step < 250; step++)
     {
-        FeedbackFrame frame = car.Run(0.002, slip: 0.4f, angle: 0.168f);
-        Assert((frame.LeftActuator, frame.RightActuator) is (0, 0) or (153, 153), $"slide during a warning: {frame}");
-        if (frame.LeftActuator != 0) pulses++;
+        FeedbackFrame frame = locked.Run(0.002, slip: -0.25f, throttle: 0, brake: 0.8f, angle: 0.168f);
+        Assert(Near(frame, 255, 255), $"a lock changed a big slide: {frame}");
     }
-    Assert(pulses is > 20 and < 30, $"pulsing for {pulses} of 50 steps");
+    byte previous = 0;
+    for (int step = 0; step < 250; step++)
+    {
+        FeedbackFrame frame = locked.Run(0.002, slip: -0.7f, throttle: 0, brake: 0.8f, angle: 0.115f);
+        Assert(Near(frame, 255, 116) || Near(frame, 70, 116), $"full lock in a small slide: {frame}");
+        if (step > 0 && frame.LeftActuator > previous) pulses++;
+        previous = frame.LeftActuator;
+    }
+    Assert(pulses == 3, $"{pulses} pulses in a second");
 
     car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Vanilla });
     FeedbackFrame quiet = car.RunUntilWarning(slip: 0.4f);
     Assert(quiet is { LeftActuator: 0, RightActuator: 0 }, $"Vanilla: {quiet}");
+
+    static bool Near(FeedbackFrame frame, int left, int right)
+        => Math.Abs(frame.LeftActuator - left) <= 1 && Math.Abs(frame.RightActuator - right) <= 1;
 });
 
 Check("Everything is off unless the car is being driven", () =>
@@ -133,16 +144,17 @@ Check("A test plays one effect, times out, and yields to driving for good", () =
     Assert(engine.Compute(At(5.1), settings, DrivingState.Driving, null, 0, 0, 0, 0).LeftActuator == 0, "test played while driving");
     Assert(engine.Compute(At(5.2), settings, DrivingState.Inactive, null, 0, 0, 0, 0) == FeedbackFrame.Off, "test resumed");
 
-    // Halfway up the slide, then the warning at its peak.
+    // Throttle, brake and slide, each at half its size.
     preview.Start(PreviewEffect.FocusedVibration, At(5.3));
-    Assert(engine.Compute(At(6.05), settings, DrivingState.Inactive, null, 0, 0, 0, 0) is { LeftActuator: 0, RightActuator: 153 }, "slide test");
-    engine.Compute(At(7.99), settings, DrivingState.Inactive, null, 0, 0, 0, 0);
-    Assert(engine.Compute(At(8), settings, DrivingState.Inactive, null, 0, 0, 0, 0) is { LeftActuator: 153, RightActuator: 153 }, "warning test");
-    Assert(engine.Compute(At(10.8), settings, DrivingState.Inactive, null, 0, 0, 0, 0) == FeedbackFrame.Off, "vibration test never ended");
+    foreach ((double time, int left, int right) in new[] { (6.3, 0, 178), (7.5, 0, 0), (8.7, 153, 0), (11.1, 153, 178), (12.2, 0, 0) })
+    {
+        FeedbackFrame grips = engine.Compute(At(time), settings, DrivingState.Inactive, null, 0, 0, 0, 0);
+        Assert(Math.Abs(grips.LeftActuator - left) <= 1 && Math.Abs(grips.RightActuator - right) <= 1, $"grips at {time} s: {grips}");
+    }
 
     var lights = new AppSettings { ShiftLight = true, AbsLight = true };
-    preview.Start(PreviewEffect.Lights, At(12), lights: 2);
-    foreach ((double time, LightColor expected) in new[] { (13.9, Lightbar.Shift), (14.1, Lightbar.Abs), (15.9, Lightbar.Abs), (16.1, default) })
+    preview.Start(PreviewEffect.Lights, At(13), lights: 2);
+    foreach ((double time, LightColor expected) in new[] { (14.9, Lightbar.Shift), (15.1, Lightbar.Abs), (16.9, Lightbar.Abs), (17.1, default) })
         Assert(engine.Compute(At(time), lights, DrivingState.Inactive, null, 0, 0, 0, 0).Light == expected, $"light at {time} s");
 });
 
@@ -181,12 +193,11 @@ Check("Feedback reads AMS 2's telemetry on both pedals, and each type has its ow
         // Five times the limit, where the grips are at their strongest.
         FeedbackFrame frame = throttle.RunUntilWarning(slip: 0.4f);
         // About 0, 20, 40, 70 and 110 ms into the warning.
-        foreach ((double wait, bool tap, bool grips) in new[]
-                     { (0, true, true), (0.016, true, true), (0.020, false, true), (0.028, false, false), (0.040, true, true) })
+        foreach ((double wait, bool tap) in new[] { (0, true), (0.016, true), (0.020, false), (0.028, false), (0.040, true) })
         {
             if (wait > 0) frame = throttle.Run(wait, slip: 0.4f);
             Assert(frame.RightTrigger == (tap || type == FeedbackType.Wall ? wall : resting) && frame.LeftTrigger == resting
-                && (frame.LeftActuator, frame.RightActuator) == (grips ? (153, 153) : (0, 0)), $"{type} after {wait} s more: {frame}");
+                && frame is { LeftActuator: 0, RightActuator: 255 }, $"{type} after {wait} s more: {frame}");
         }
 
         // Rear wheels turning 30% slower than the ground, with the wheel sizes learned on throttle.
@@ -198,11 +209,12 @@ Check("Feedback reads AMS 2's telemetry on both pedals, and each type has its ow
             frame = brake.Run(0.002, slip: -0.3f, throttle: 0, brake: 0.8f);
             if (frame.LeftTrigger == wall) warned++;
             grip = Math.Max(grip, frame.LeftActuator);
+            Assert(frame.RightActuator == 0, $"{type}: the brake warned in the right grip");
             Assert(frame.RightTrigger == resting, $"{type}: the brake warned on R2");
         }
         Assert(warned > 0, $"{type}: no brake warning");
-        // 0.3 is 29% of the way from 0.18 to 0.6, so 10% + 0.29 x 50%.
-        Assert(Math.Abs(grip - 62) <= 1, $"{type}: grips at {grip} for a light lock");
+        // 0.3 is 29% of the way from 0.18 to 0.6, so 20% + 0.29 x 80%.
+        Assert(Math.Abs(grip - 109) <= 1, $"{type}: grips at {grip} for a light lock");
     }
 
     var off = new SlipDrive(new AppSettings { ThrottleFeedbackType = FeedbackType.Off, BrakeFeedbackType = FeedbackType.Off });

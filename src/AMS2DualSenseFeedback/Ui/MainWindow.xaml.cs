@@ -135,7 +135,13 @@ internal sealed partial class MainWindow : Window
             Countdown(PreviewEffect.BrakeFeedback, "Squeeze L2 past 50%"));
         VibrationModeRow.ShowTest(canTest && _settings.VibrationPercent != 0,
             Countdown(PreviewEffect.VanillaVibration, "Feel the grips")
-            ?? Countdown(PreviewEffect.FocusedVibration, "Slide, warning, slide"));
+            ?? Countdown(PreviewEffect.FocusedVibration, GripVibration.InTest(progress)?.Effect switch
+            {
+                GripEffect.Throttle => "Too much throttle",
+                GripEffect.Brake => "Too much brake",
+                GripEffect.Slide => "Rear slides",
+                _ => "…"
+            }));
         LightsRow.ShowTest(canTest && Lightbar.Chosen(_settings).Length != 0,
             Lightbar.InTest(_settings, progress) is { } light ? Countdown(PreviewEffect.Lights, LightName(light)) : null);
 
@@ -197,13 +203,15 @@ internal sealed partial class MainWindow : Window
             "**Wall:** L2 pushes back the whole time with a stiff buzz.");
         VibrationModeRow.ShowHelp(
             "**Focused:** the grips stay silent unless you should react. AMS 2’s own rumble is ignored.\n" +
-            "• Pulses in both grips: ease off the pedal. They follow the same warnings as the pedals, also with pedal feedback off.\n" +
-            "• Smooth rumble in the right grip: the rear is sliding, on or off the throttle.\n" +
-            "Both get stronger the further you are past the limit, and a pulse silences the rumble.\n\n" +
+            "• **Right grip:** too much throttle.\n" +
+            "• **Left grip, pulsing:** too much brake.\n" +
+            "• **Both grips:** the rear slides, on or off the throttle.\n" +
+            "All get stronger the further you are past the limit. The first two follow the same warnings as the pedals, also with " +
+            "pedal feedback off.\n\n" +
             "**Vanilla:** only AMS 2’s own rumble.");
         VibrationStrengthRow.ShowValue(settings.VibrationPercent == 0 ? "Off" : $"{settings.VibrationPercent}%",
-            "How strong the chosen mode is. 100% is as designed, or AMS 2’s own level in Vanilla. In Focused, the biggest slides " +
-            "already use the motor’s full power at 100%, so above that only the smaller ones get stronger. " +
+            "How strong the chosen mode is. 100% is as designed, or AMS 2’s own level in Vanilla. In Focused, the right grip " +
+            "already reaches its motor’s full power at 100%, so above that only weaker moments get stronger there. " +
             "The arrow keys change it by 1%.");
 
         LightsRow.ShowHelp(
