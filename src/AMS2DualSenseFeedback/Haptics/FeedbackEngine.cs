@@ -64,7 +64,7 @@ internal sealed class FeedbackEngine(EffectPreview preview)
             _ when !live => default,
             _ when settings.VibrationMode == VibrationMode.Vanilla => (nativeLarge / 255f, nativeSmall / 255f),
             _ when settings.VibrationMode == VibrationMode.Focused => Warnings(limiter),
-            _ => Immersive()
+            _ => _immersive.Compute(now, telemetry, Warnings(withLimiter: false), limiter)
         };
         float strength = settings.VibrationPercent / 100f;
 
@@ -77,12 +77,6 @@ internal sealed class FeedbackEngine(EffectPreview preview)
 
         (float Large, float Small) Warnings(bool withLimiter)
             => _grips.Compute(now, throttleSlip, brakeSlip, _slip.Reading?.RearSlide ?? 0f, understeer, withLimiter);
-
-        (float Large, float Small) Immersive()
-        {
-            (float Large, float Small) warnings = Warnings(withLimiter: false);
-            return _immersive.Compute(now, telemetry, _grips.Warning ? warnings : null, limiter);
-        }
     }
 
     private static byte ToByte(float level) => (byte)MathF.Round(Math.Clamp(level, 0f, 1f) * 255f);

@@ -23,15 +23,16 @@ internal sealed class ImmersiveVibration
     private readonly ImmersiveDetector _detector = new();
     private TelemetrySnapshot? _telemetry;
     private ImmersiveSignals _signals;
-    private Hit? _crash, _shift, _bump;
+    private Hit? _bump, _landing, _collision, _shift;
 
-    // Warning is what the Focused mode plays, without the limiter, and null without a warning.
-    public (float Large, float Small) Compute(long now, TelemetrySnapshot? telemetry, (float Large, float Small)? warning, bool limiter)
+    // Warnings are what the Focused mode plays, without the limiter. Each motor plays the
+    // strongest of its effects, so nothing goes quiet when something else starts.
+    public (float Large, float Small) Compute(long now, TelemetrySnapshot? telemetry, (float Large, float Small) warnings, bool limiter)
     {
         if (telemetry is null)
         {
             Stop();
-            return warning ?? default;
+            return warnings;
         }
         if (telemetry != _telemetry)
         {
@@ -40,18 +41,12 @@ internal sealed class ImmersiveVibration
             StartHits(now);
         }
 
-        // The first of these that plays silences the rest.
-        if (Level(_crash, now) is { } crash) return crash;
-        if (warning is { } warned) return warned;
-        if (Level(_shift, now) is { } shift) return shift;
-        if (limiter) return (GripVibration.LimiterLevel, 0f);
-
-        // These may overlap.
-        (float Large, float Small) level = Engine(telemetry.MaxRpm > 0 ? telemetry.Rpm / telemetry.MaxRpm : 0f,
-            telemetry.Rpm, telemetry.SpeedMetersPerSecond);
+        (float Large, float Small) level = warnings;
+        Add(Engine(telemetry.MaxRpm > 0 ? telemetry.Rpm / telemetry.MaxRpm : 0f, telemetry.Rpm, telemetry.SpeedMetersPerSecond));
+        if (limiter) Add((GripVibration.LimiterLevel, 0f));
         if (_signals.Kerb is { } kerb) Add(Level(ImmersiveEffect.Kerb, kerb, 0));
         if (_signals.OffTrack is { } offTrack) Add(Level(ImmersiveEffect.OffTrack, offTrack, 0));
-        Add(Level(_bump, now));
+        foreach (Hit? hit in (ReadOnlySpan<Hit?>)[_bump, _landing, _collision, _shift]) Add(Level(hit, now));
         return level;
 
         void Add((float Large, float Small)? other)
@@ -65,7 +60,7 @@ internal sealed class ImmersiveVibration
     {
         _telemetry = null;
         _signals = default;
-        _crash = _shift = _bump = null;
+        _bump = _landing = _collision = _shift = null;
     }
 
     private void StartHits(long now)
@@ -73,12 +68,10 @@ internal sealed class ImmersiveVibration
         if (_signals.Collision is { } collision)
         {
             // The detector reports a hit again while it grows.
-            bool growing = _crash is { Effect: ImmersiveEffect.Collision } hit && Seconds(hit.Since, now) < 0.1;
-            _crash = new(ImmersiveEffect.Collision, collision, growing ? _crash!.Since : now);
+            long since = _collision is { } hit && Seconds(hit.Since, now) < 0.1 ? hit.Since : now;
+            _collision = new(ImmersiveEffect.Collision, collision, since);
         }
-        // A landing during a crash is part of it.
-        else if (_signals.Landing is { } landing && Level(_crash, now) is null)
-            _crash = new(ImmersiveEffect.Landing, landing, now);
+        if (_signals.Landing is { } landing) _landing = new(ImmersiveEffect.Landing, landing, now);
         if (_signals.Shift) _shift = new(ImmersiveEffect.Shift, 1f, now);
         if (_signals.Bump is { } bump) _bump = new(ImmersiveEffect.Bump, bump, now);
     }

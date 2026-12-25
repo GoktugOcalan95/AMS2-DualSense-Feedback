@@ -198,8 +198,7 @@ internal sealed partial class MainWindow : Window
             "**Pulse:** L2 taps your finger ten times a second and keeps its normal resistance in between.\n" +
             "**Wall:** L2 pushes back the whole time with a stiff buzz.");
         VibrationModeRow.ShowHelp(
-            "**Immersive:** everything in Focused, plus what the car is doing. Those effects go quiet while a warning plays, " +
-            "except collisions and hard landings.\n" +
+            "**Immersive:** everything in Focused, plus what the car is doing. Each grip plays the strongest of its effects.\n" +
             "• **Right grip:** kerbs, and the engine very faintly.\n" +
             "• **Left grip:** grass and gravel, a tap for a bump, a fading thump for a hard landing.\n" +
             "• **Both grips:** a tap for a gear shift, a hard hit for a collision.\n\n" +

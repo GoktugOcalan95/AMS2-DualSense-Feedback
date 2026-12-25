@@ -230,26 +230,35 @@ Check("Immersive: each moment plays its own effect", () =>
     static FeedbackFrame Coast(SlipDrive car, double seconds) => car.Run(seconds, slip: 0, throttle: 0);
 });
 
-Check("Immersive: a warning silences everything but a collision, which a pause ends", () =>
+Check("Immersive: each grip plays its strongest effect, and a pause ends them all", () =>
 {
-    // Gravel and the engine under a throttle warning, which has to feel as it does in Focused.
     var focused = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Focused });
-    var immersive = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Immersive })
-        { Terrain = new(8, 8, 8, 8), SuspensionVelocity = new(0.3f, 0.3f, 0.3f, 0.3f), Rpm = 6000 };
-    Assert(immersive.Run(0.05, slip: 0, throttle: 0).LeftActuator > 0, "no gravel to silence");
-    focused.Run(0.05, slip: 0, throttle: 0);
-    FeedbackFrame expected = focused.RunUntilWarning(slip: 0.4f), frame = immersive.RunUntilWarning(slip: 0.4f);
-    Assert(expected is { LeftActuator: 0, RightActuator: > 0 } && frame == expected, $"Focused {expected}, Immersive {frame}");
+    var car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Immersive }) { SuspensionVelocity = new(0.19f, 0.19f, 0.19f, 0.19f) };
+    byte warning = focused.RunUntilWarning(slip: 0.4f).RightActuator;
+    car.RunUntilWarning(slip: 0.4f);
+    // The rough surface is 34% (86), weaker than the throttle warning.
+    Assert(warning > 100, $"warning too weak to tell: {warning}");
+    foreach ((string moment, uint terrain, float rpm, int left) in new[]
+        { ("kerb", 10u, 0f, 0), ("gravel", 8u, 0f, 86), ("on the limiter", 0u, 8000f, 153) })
+    {
+        car.Terrain = new(terrain, terrain, terrain, terrain);
+        car.Rpm = rpm;
+        if (terrain == 0) car.SuspensionVelocity = default;
+        // The rumble lasts 0.1 s past the rough surface.
+        FeedbackFrame frame = car.Run(0.15, slip: 0.4f), expected = focused.Run(0.15, slip: 0.4f);
+        Assert(Math.Abs(frame.LeftActuator - left) <= 1 && frame.RightActuator == expected.RightActuator && expected.LeftActuator == 0,
+            $"{moment}: {frame}, Focused {expected}");
+    }
 
     // 40 to 36 m/s at once is about 8 g.
-    immersive.Speed = 36;
-    frame = immersive.Run(0.05, slip: 0.4f);
-    Assert(frame.LeftActuator is > 178 and < 205 && frame.RightActuator == frame.LeftActuator, $"collision: {frame}");
-    immersive.State = DrivingState.Inactive;
-    immersive.Run(0.1, slip: 0, throttle: 0);
-    (immersive.State, immersive.Terrain, immersive.Rpm) = (DrivingState.Driving, default, 0f);
-    frame = immersive.Run(0.004, slip: 0, throttle: 0);
-    Assert(Near(frame, 0, 0), $"after a pause: {frame}");
+    car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Immersive }) { Speed = 36 };
+    FeedbackFrame hit = car.Run(0.05, slip: 0, throttle: 0);
+    Assert(hit.LeftActuator is > 178 and < 205 && hit.RightActuator == hit.LeftActuator, $"collision: {hit}");
+    car.State = DrivingState.Inactive;
+    car.Run(0.1, slip: 0, throttle: 0);
+    car.State = DrivingState.Driving;
+    hit = car.Run(0.004, slip: 0, throttle: 0);
+    Assert(Near(hit, 0, 0), $"after a pause: {hit}");
 });
 
 Check("Everything is off unless the car is being driven", () =>
@@ -588,7 +597,7 @@ sealed class SlipDrive
         return Engine.Compute(now, _settings, State, new TelemetrySnapshot
         {
             ObservedTimestamp = now, Sequence = 2, Session = Session, SessionState = SessionState,
-            GameState = Ams2GameState.Playing, SpeedMetersPerSecond = Speed, Gear = Gear, Throttle = throttle, Brake = brake,
+            GameState = Ams2GameState.Playing, SpeedMetersPerSecond = Speed, Gear = Gear, Throttle = throttle, UnfilteredThrottle = throttle, Brake = brake,
             Rpm = Rpm, MaxRpm = 8000, Terrain = Terrain, SuspensionVelocity = SuspensionVelocity,
             AntiLockSetting = -1, TyreFlags = new(7, 7, 7, 7),
             LocalVelocity = new(Speed * MathF.Sin(angle), 0, -Speed * MathF.Cos(angle)), LocalAcceleration = new(0, 0, -3),

@@ -30,7 +30,7 @@ finger, the default), **Wall** (the pedal pushes back the whole time) or **Off**
   - **Left grip:** grass and gravel, a tap for a bump, a fading thump for a hard landing.
   - **Both grips:** a tap for a gear shift, a hard hit for a collision.
 
-  These go quiet while a warning plays, except collisions and hard landings.
+  Each grip plays the strongest of its effects, so a warning never cuts these off.
 - **Focused** is silent unless you should react:
   - **Right grip:** too much throttle.
   - **Left grip:** too much brake.

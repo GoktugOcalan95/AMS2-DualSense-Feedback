@@ -36,9 +36,6 @@ internal sealed class GripVibration
     private long? _understeerSince;
     private bool _sliding;
 
-    // On for as long as a warning lasts, also between two pulses. The limiter doesn't count.
-    public bool Warning { get; private set; }
-
     // Throttle, brake and understeer are how far past the limit each one is, or null without a
     // warning. Each motor plays the stronger of its effects, so none hides another. The
     // limiter only plays alone: with the throttle warning it would feel like a slide.
@@ -78,8 +75,7 @@ internal sealed class GripVibration
         else _understeerSince ??= now;
         bool pulse = _understeerSince is { } since
             && (now - since) / (double)Stopwatch.Frequency % UndersteerCycleSeconds < UndersteerCycleSeconds / 2;
-        Warning = throttle is not null || brake is not null || understeer is not null || slide is not null;
-        if (limiter && !Warning)
+        if (limiter && throttle is null && brake is null && understeer is null && slide is null)
             return (LimiterLevel, 0f);
         return (Strongest(LargeMin, LargeMax, brake, pulse ? understeer : null, slide),
             Strongest(SmallMin, SmallMax, throttle, slide));
