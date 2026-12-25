@@ -16,7 +16,7 @@ a setting for what it does, and press **Test** to feel it while the game is paus
 Each pedal has a **resistance curve** (how the force changes as you press) and a **strength**.
 
 **Feedback** warns you through the pedal when easing off would help. Choose **Pulse** (the pedal taps your
-finger, the default), **Wall** (the pedal pushes back the whole time) or **Off**. It warns when:
+finger, the default), **Constant** (the pedal pushes back the whole time) or **Off**. It warns when:
 
 - **Throttle:** the driven tyres slide past their grip limit, with TC on or off. The app learns each car while you drive, and
   starts over with a new car, tyre type or session.
@@ -43,10 +43,10 @@ finger, the default), **Wall** (the pedal pushes back the whole time) or **Off**
 
 The **lightbar** has three lights you can switch on separately. If several apply at once, the first in this list wins:
 
-- **Shift up** (blue): comes on at the best moment to shift up. The app learns it for each gear from the
+- **Shift Up** (blue): comes on at the best moment to shift up. The app learns it for each gear from the
   engine's torque, leads that moment by 0.1 s and the limiter by about 0.25 s, and starts over with a new car. Until a gear is learned, the light comes on at 97% of max RPM.
-- **ABS** (red): ABS works.
-- **TC** (yellow): TC cuts power.
+- **ABS Active** (red): ABS works.
+- **TC Active** (yellow): TC cuts power.
 
 **Start Telemetry Capture** records to `captures\` as `.csv.gz` until you stop it or close the app. You can start it at any time, and
 one recording can span several sessions: it waits whenever AMS 2 sends nothing.

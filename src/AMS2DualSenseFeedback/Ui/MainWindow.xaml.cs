@@ -17,6 +17,10 @@ internal sealed partial class MainWindow : Window
 {
     private static readonly string CapturesDirectory = Path.Combine(AppContext.BaseDirectory, "captures");
 
+    // In the order of the enums, whose own names are kept in the settings file.
+    private static readonly string[] CurveNames = ["Off", "Constant", "Progressive", "Plateau", "Peaky"];
+    private static readonly string[] FeedbackNames = ["Off", "Pulse", "Constant"];
+
     private readonly string _settingsPath;
     private readonly EffectPreview _preview;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -39,13 +43,15 @@ internal sealed partial class MainWindow : Window
         _settingsPath = settingsPath;
         _preview = preview;
         InitializeComponent();
+        VersionText.Text = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}";
+        Title = $"{Title} {VersionText.Text}";
 
         foreach (SettingRow row in new[] { ThrottleCurveRow, BrakeCurveRow })
-            row.ConfigureChoices(Enum.GetNames<ResistanceCurve>(), fitText: true);
+            row.ConfigureChoices(CurveNames, fitText: true);
         foreach (SettingRow row in new[] { ThrottleStrengthRow, BrakeStrengthRow })
             row.ConfigureSlider((int)ResistanceStrength.Heaviest, step: 1, largeStep: 1, showStops: true);
         foreach (SettingRow row in new[] { ThrottleFeedbackRow, BrakeFeedbackRow })
-            row.ConfigureChoices(Enum.GetNames<FeedbackType>());
+            row.ConfigureChoices(FeedbackNames);
         VibrationModeRow.ConfigureChoices(Enum.GetNames<VibrationMode>());
         VibrationStrengthRow.ConfigureSlider(AppSettings.MaxVibrationPercent, step: 5, largeStep: 10);
         VibrationStrengthRow.SetKeyboardStep(1);
@@ -96,7 +102,7 @@ internal sealed partial class MainWindow : Window
         if (_capture is { Failure: not null })
             StopCapture();
 
-        StatusView view = StatusView.From(_getStatus(), _settings.ThrottleFeedbackType != FeedbackType.Off);
+        StatusView view = StatusView.From(_getStatus());
         ControllerText.Text = view.Controller;
         ControllerDot.Fill = DotBrush(view.ControllerDot);
         GameText.Text = view.Game;
@@ -132,7 +138,7 @@ internal sealed partial class MainWindow : Window
         BrakeCurveRow.ShowTest(canTest && _settings.BrakeResistanceCurve != ResistanceCurve.Off,
             Countdown(PreviewEffect.BrakeResistance, "Squeeze L2"));
         BrakeFeedbackRow.ShowTest(canTest && _settings.BrakeFeedbackType != FeedbackType.Off,
-            Countdown(PreviewEffect.BrakeFeedback, "Squeeze L2 past 50%"));
+            Countdown(PreviewEffect.BrakeFeedback, "Squeeze L2 past 60%"));
         VibrationModeRow.ShowTest(canTest && _settings.VibrationPercent != 0,
             Countdown(PreviewEffect.VanillaVibration, "Feel the grips")
             ?? Countdown(PreviewEffect.FocusedVibration, EffectName(GripVibration.InTest(progress)?.Effect))
@@ -187,54 +193,47 @@ internal sealed partial class MainWindow : Window
         ShowResistance(ThrottleCurveRow, ThrottleStrengthRow, "R2", settings.ThrottleResistanceCurve, settings.ThrottleResistanceStrength);
         ShowResistance(BrakeCurveRow, BrakeStrengthRow, "L2", settings.BrakeResistanceCurve, settings.BrakeResistanceStrength);
         ThrottleFeedbackRow.ShowHelp(
-            "How R2 warns you when the driven tyres slide past their grip limit. It works with TC on or off. " +
-            "The app learns that limit for each car while you drive.\n\n" +
-            "**Pulse:** R2 taps your finger ten times a second and keeps its normal resistance in between.\n" +
-            "**Wall:** R2 pushes back the whole time with a stiff buzz.");
+            "How R2 warns you when the driven tyres slide past their grip limit. The app learns that limit for each car while " +
+            "you drive. A rough value is calculated in a few corners, a more precise value is calculated after a lap or two.\n\n" +
+            "**Pulse:** R2 resistance pulses between normal and hard, warning you to ease off.\n" +
+            "**Constant:** R2 pushes back firmly with a stiff buzz, warning you to ease off.");
         BrakeFeedbackRow.ShowHelp(
-            "How L2 warns you that easing off the brake would help.\n\n" +
-            "**With ABS:** only when ABS works while you steer. Braking in a straight line stays silent.\n" +
+            "How L2 warns you that easing off the brake would help with grip.\n\n" +
+            "**With ABS:** only when ABS is active during cornering. Braking in a straight line stays silent.\n" +
             "**Without ABS:** when a wheel starts to lock.\n\n" +
-            "**Pulse:** L2 taps your finger ten times a second and keeps its normal resistance in between.\n" +
-            "**Wall:** L2 pushes back the whole time with a stiff buzz.");
+            "**Pulse:** L2 resistance pulses between normal and hard, warning you to ease off.\n" +
+            "**Constant:** L2 pushes back firmly with a stiff buzz, warning you to ease off.");
         VibrationModeRow.ShowHelp(
-            "**Immersive:** everything in Focused, plus what the car is doing. Each grip plays the strongest of its effects.\n" +
-            "• **Right grip:** kerbs, and the engine very faintly.\n" +
-            "• **Left grip:** grass and gravel, a tap for a bump, a fading thump for a hard landing.\n" +
-            "• **Both grips:** a tap for a gear shift, a hard hit for a collision.\n\n" +
-            "**Focused:** the grips stay silent unless you should react. AMS 2’s own rumble is ignored here and in Immersive.\n" +
-            "• **Right grip:** too much throttle.\n" +
-            "• **Left grip:** too much brake.\n" +
-            "• **Left grip, pulsing:** understeer.\n" +
-            "• **Both grips:** oversteer, on or off the throttle.\n" +
-            "• **Left grip, on the throttle:** you’re on the rev limiter, shift up. Only when nothing above plays.\n" +
-            "All but the last get stronger the further you are past the limit. The first two follow the same warnings as the pedals, also with " +
-            "pedal feedback off.\n\n" +
-            "**Vanilla:** only AMS 2’s own rumble.");
+            "**Vanilla:** Only AMS 2’s own primitive rumble.\n\n" +
+            "**Immersive:** An immersive rumble replacement for the Vanilla game rumble, with a lot more detail.\n\n" +
+            "**Focused:** A focused rumble replacement for the Vanilla game rumble, that is a stripped down version of the " +
+            "Immersive preset. Gives feedback for too much throttle, too much braking, oversteer, understeer and when hitting " +
+            "the rev limiter.");
         VibrationStrengthRow.ShowValue(settings.VibrationPercent == 0 ? "Off" : $"{settings.VibrationPercent}%",
-            "How strong the chosen mode is. 100% is as designed, or AMS 2’s own level in Vanilla. In the other modes, the strongest effects " +
-            "already reach the motors’ full power at 100%, so above that only weaker moments get stronger. " +
-            "The arrow keys change it by 1%.");
+            "How strong the vibrations are for the chosen mode.");
 
         LightsRow.ShowHelp(
-            "**Shift up (blue):** the best moment to shift up. The app learns it for each gear from the engine’s torque. " +
-            "Until then the light comes on at 97% of max RPM.\n" +
-            "**TC (yellow):** whenever traction control cuts power.\n" +
-            "**ABS (red):** whenever ABS works.\n\n" +
-            "If several apply at once, shift up wins, then ABS. Test shows each chosen light in turn.");
+            "The DualSense lightbar shows a colour when the chosen event happens.\n\n" +
+            "**Shift Up (Blue):** The optimal moment to shift up. The app learns it dynamically for each car by measuring " +
+            "torque levels at different gears and RPM.\n" +
+            "**TC Active (Yellow):** Whenever traction control cuts power.\n" +
+            "**ABS Active (Red):** Whenever ABS activates.\n\n" +
+            "If multiple are enabled, the priority is Shift Up, ABS Active and then TC Active.");
     }
 
     private static void ShowResistance(SettingRow curveRow, SettingRow strengthRow, string pedal, ResistanceCurve curve,
         ResistanceStrength strength)
     {
         PedalForces? forces = curve == ResistanceCurve.Off ? null : new(Force(0), Force(0.5f), Force(1));
+        // The strength does nothing without a curve.
+        string selected = "Currently selected: " + CurveNames[(int)curve] + (curve == ResistanceCurve.Off ? "" : $" - {strength}");
         curveRow.ShowHelp(
-            $"How {pedal}’s resistance changes as you press.\n\n" +
+            $"How {pedal}’s resistance changes as you press.\n\n{selected}\n\n" +
             "**Constant:** the same force all the way.\n" +
             "**Progressive:** rises evenly to full travel.\n" +
             "**Plateau:** rises to half travel, then holds.\n" +
-            "**Peak:** rises to half travel, then falls back.", forces);
-        strengthRow.ShowValue(strength.ToString(), $"How much force {pedal} needs with the chosen curve.", forces);
+            "**Peaky:** rises to half travel, then falls back.", forces);
+        strengthRow.ShowValue(strength.ToString(), $"How much force {pedal} needs with the chosen curve.\n\n{selected}", forces);
         strengthRow.SetAvailable(curve != ResistanceCurve.Off);
 
         byte Force(float travel) => PedalResistance.Force(curve, strength, travel);
@@ -270,9 +269,9 @@ internal sealed partial class MainWindow : Window
 
     private static string LightName(LightKind light) => light switch
     {
-        LightKind.ShiftUp => "Shift up",
-        LightKind.Tc => "TC",
-        _ => "ABS"
+        LightKind.ShiftUp => "Shift Up",
+        LightKind.Tc => "TC Active",
+        _ => "ABS Active"
     };
 
     private static Color ToColor(LightColor light) => Color.FromRgb(light.Red, light.Green, light.Blue);

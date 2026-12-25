@@ -424,21 +424,17 @@ Check("What slip feedback learned survives a blank name, but not other tyres or 
     }
 });
 
-Check("The feedback tests play from 60% of R2 and 50% of L2 until a clear lift", () =>
+Check("The feedback tests play from 60% of the pedal until a clear lift", () =>
 {
     TriggerEffect wall = new(0x06, 90, 3);
-    foreach ((PreviewEffect test, (double Travel, bool Warns)[] steps) in new[]
-             {
-                 (PreviewEffect.ThrottleFeedback, new[] { (0.55, false), (0.62, true), (0.50, true), (0.40, false), (0.55, false), (0.62, true) }),
-                 (PreviewEffect.BrakeFeedback, new[] { (0.45, false), (0.52, true), (0.40, true), (0.30, false), (0.45, false), (0.52, true) })
-             })
+    foreach (PreviewEffect test in new[] { PreviewEffect.ThrottleFeedback, PreviewEffect.BrakeFeedback })
     {
         var settings = new AppSettings { ThrottleFeedbackType = FeedbackType.Wall, BrakeFeedbackType = FeedbackType.Wall };
         var preview = new EffectPreview();
         var engine = new FeedbackEngine(preview);
         preview.Start(test, At(1));
         double time = 1;
-        foreach ((double travel, bool warns) in steps)
+        foreach ((double travel, bool warns) in new[] { (0.55, false), (0.62, true), (0.50, true), (0.40, false), (0.55, false), (0.62, true) })
         {
             time += 0.1;
             byte position = (byte)(travel * 255);

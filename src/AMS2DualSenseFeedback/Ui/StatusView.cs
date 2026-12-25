@@ -1,5 +1,3 @@
-using System.Globalization;
-using AMS2DualSenseFeedback.Haptics;
 using AMS2DualSenseFeedback.Runtime;
 using AMS2DualSenseFeedback.Telemetry;
 
@@ -21,7 +19,7 @@ internal sealed record StatusView(
     bool CanTest,
     bool ReceivesTelemetry)
 {
-    public static StatusView From(RuntimeStatus status, bool slipFeedback)
+    public static StatusView From(RuntimeStatus status)
     {
         if (status.Failure is { } failure)
             return new StatusView("Stopped", StatusDot.Problem, "Stopped", StatusDot.Problem, "",
@@ -39,10 +37,9 @@ internal sealed record StatusView(
         switch (status.Controller)
         {
             case ControllerState.ConflictingApp:
-                string app = status.ConflictingApp == "ACCDualSenseFeedback"
-                    ? "ACC DualSense Feedback" : status.ConflictingApp ?? "the other controller app";
+                string app = status.ConflictingApp == "DS4Windows" ? "DS4Windows" : "the other controller app";
                 problems.Add(new($"Close {app}",
-                    $"It is using the controller. This app connects by itself once {app} is closed."));
+                    $"A different app is using the controller. This app connects by itself once {app} is closed."));
                 break;
             case ControllerState.NotFound:
                 problems.Add(new("Connect the DualSense by USB",
@@ -72,13 +69,12 @@ internal sealed record StatusView(
             (game, gameDot) = live ? ("Live", StatusDot.Good) : ("Paused", StatusDot.Idle);
         }
 
-        string slip = slipFeedback ? $" · Slip: {Describe(status.Slip)}" : "";
         string session = status switch
         {
             { GameRunning: false } => "Start AMS 2 when you're ready",
             { GameLoading: true, SharedMemoryFound: false } => "AMS 2 is loading",
             { Telemetry.Session: { CarName.Length: > 0 } names } => names.TyreCompound.FrontLeft.Length == 0
-                ? names.CarName + slip : $"{names.CarName} · {names.TyreCompound.FrontLeft}{slip}",
+                ? names.CarName : $"{names.CarName} · {names.TyreCompound.FrontLeft}",
             _ => "No car loaded yet"
         };
 
@@ -87,16 +83,4 @@ internal sealed record StatusView(
             CanTest: status.Controller == ControllerState.Connected && status.Driving != DrivingState.Driving,
             ReceivesTelemetry: status.Driving != DrivingState.None);
     }
-
-    // Until the driven wheels are known, warnings can come late or not at all.
-    private static string Describe(SlipReading? slip) => slip switch
-    {
-        null or { Drivetrain: Drivetrain.Unknown } => "Learning",
-        _ => string.Create(CultureInfo.InvariantCulture, $"Ready ({slip.Drivetrain switch
-        {
-            Drivetrain.Rear => "RWD",
-            Drivetrain.Front => "FWD",
-            _ => "AWD"
-        }}, {slip.SlipScale:0.000})")
-    };
 }

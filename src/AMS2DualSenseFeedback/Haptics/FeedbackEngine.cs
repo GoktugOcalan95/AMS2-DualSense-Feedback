@@ -7,11 +7,9 @@ namespace AMS2DualSenseFeedback.Haptics;
 internal sealed class FeedbackEngine(EffectPreview preview)
 {
     private const float VanillaTestLevel = 0.5f;
-    // Pedal travel where the feedback tests start: 60% of R2, 50% of L2. The wall
-    // pushes the finger back, so it needs a clear lift to end (45% and 35%), or it
-    // would switch on and off by itself.
-    private const byte ThrottleTestStart = 153, ThrottleTestEnd = 115;
-    private const byte BrakeTestStart = 128, BrakeTestEnd = 89;
+    // Pedal travel where the feedback tests start: 60%. The wall pushes the finger back,
+    // so it needs a clear lift to end (45%), or it would switch on and off by itself.
+    private const byte PedalTestStart = 153, PedalTestEnd = 115;
 
     private readonly GripVibration _grips = new();
     private readonly ImmersiveVibration _immersive = new();
@@ -43,9 +41,9 @@ internal sealed class FeedbackEngine(EffectPreview preview)
             : TriggerEffect.Off;
 
         _throttleTestPressed = test == PreviewEffect.ThrottleFeedback
-            && rightTrigger >= (_throttleTestPressed ? ThrottleTestEnd : ThrottleTestStart);
+            && rightTrigger >= (_throttleTestPressed ? PedalTestEnd : PedalTestStart);
         _brakeTestPressed = test == PreviewEffect.BrakeFeedback
-            && leftTrigger >= (_brakeTestPressed ? BrakeTestEnd : BrakeTestStart);
+            && leftTrigger >= (_brakeTestPressed ? PedalTestEnd : PedalTestStart);
         (float? throttleSlip, float? brakeSlip, float? understeer) = _slip.Update(now, telemetry, live);
         throttle = _throttleWarning.Compute(now, throttleSlip is not null || _throttleTestPressed, settings.ThrottleFeedbackType)
             ?? throttle;

@@ -18,7 +18,6 @@ internal sealed record RuntimeStatus(
     uint? UnsupportedVersion,
     DrivingState Driving,
     TelemetrySnapshot? Telemetry,
-    SlipReading? Slip,
     Exception? Failure);
 
 // Owns the telemetry and output threads. Both keep running and reconnect on
@@ -67,7 +66,7 @@ internal sealed class FeedbackRuntime : IDisposable
         TelemetrySnapshot? latest = _latest;
         return new RuntimeStatus(_controller, _conflictingApp, _gameRunning, _gameLoading, _sharedMemoryFound,
             _unsupportedVersion is >= 0 and int version ? (uint)version : null,
-            DrivingStates.Classify(latest, Stopwatch.GetTimestamp()), latest, _engine.Slip, _failure);
+            DrivingStates.Classify(latest, Stopwatch.GetTimestamp()), latest, _failure);
     }
 
     private void Guard(Action loop)

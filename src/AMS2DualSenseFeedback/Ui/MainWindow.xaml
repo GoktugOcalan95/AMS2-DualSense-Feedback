@@ -27,6 +27,8 @@
                             <Rectangle Canvas.Left="15" Canvas.Top="0" Width="3" Height="16" Fill="{StaticResource Brush.Accent}" RadiusX="1" RadiusY="1" />
                         </Canvas>
                         <TextBlock FontSize="14" FontWeight="SemiBold" Text="AMS2 DualSense" />
+                        <TextBlock x:Name="VersionText" Margin="7,1,0,0" VerticalAlignment="Center" FontSize="12"
+                                   Foreground="{StaticResource Brush.TextSecondary}" />
                     </StackPanel>
                     <StackPanel Margin="0,0,6,0" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
                         <Button Margin="0,0,6,0" AutomationProperties.Name="Minimize" Click="Minimize_Click" Style="{StaticResource Button.Caption}">
@@ -70,12 +72,12 @@
             <Grid Margin="0,0,0,10">
                 <TextBlock Style="{StaticResource Text.Section}" Text="Throttle" />
                 <TextBlock x:Name="PauseToTest" HorizontalAlignment="Right" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}"
-                           Text="Pause to test" />
+                           Text="Pause the game if you need to test options" />
             </Grid>
             <ui:SettingRow x:Name="ThrottleCurveRow" Margin="0,0,0,19" Hint="How R2’s resistance builds up" Title="Resistance curve" />
             <ui:SettingRow x:Name="ThrottleStrengthRow" Margin="0,0,0,19" HasTest="False" Hint="How hard R2 is to push"
                            Title="Resistance strength" />
-            <ui:SettingRow x:Name="ThrottleFeedbackRow" Margin="0,0,0,18" Hint="R2 warns you when the tyres slide" Title="Feedback type" />
+            <ui:SettingRow x:Name="ThrottleFeedbackRow" Margin="0,0,0,18" Hint="R2 warns you to ease off" Title="Feedback type" />
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Brake" />
@@ -86,13 +88,13 @@
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Vibrations" />
-            <ui:SettingRow x:Name="VibrationModeRow" Margin="0,0,0,19" Hint="What the grips tell you" Title="Vibration mode" />
-            <ui:SettingRow x:Name="VibrationStrengthRow" Margin="0,0,0,18" HasTest="False" Hint="How strong the grips are"
+            <ui:SettingRow x:Name="VibrationModeRow" Margin="0,0,0,19" Hint="How the controller vibrates" Title="Vibration mode" />
+            <ui:SettingRow x:Name="VibrationStrengthRow" Margin="0,0,0,18" HasTest="False" Hint="How strong it vibrates"
                            Title="Vibration strength" />
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Lightbar" />
-            <ui:SettingRow x:Name="LightsRow" Margin="0,0,0,18" Title="Light toggles" />
+            <ui:SettingRow x:Name="LightsRow" Margin="0,0,0,18" Hint="Lightbar turns on with colour" Title="Light toggles" />
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,9" Style="{StaticResource Text.Section}" Text="Tools" />

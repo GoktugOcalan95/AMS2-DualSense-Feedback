@@ -31,9 +31,9 @@
                                         <TextBlock x:Name="CurveEnd" Width="60" FontSize="12" TextAlignment="Right" />
                                     </Canvas>
                                     <Grid Margin="0,8,0,0" TextElement.FontSize="12" TextElement.Foreground="#C3C9CE">
-                                        <TextBlock Text="Released" />
-                                        <TextBlock HorizontalAlignment="Center" Text="Force along the travel, out of 255" />
-                                        <TextBlock HorizontalAlignment="Right" Text="Fully pressed" />
+                                        <TextBlock Text="Force at: 0%" />
+                                        <TextBlock HorizontalAlignment="Center" Text="Force at: 50%" />
+                                        <TextBlock HorizontalAlignment="Right" Text="Force at: 100%" />
                                     </Grid>
                                 </StackPanel>
                             </StackPanel>
