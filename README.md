@@ -2,11 +2,12 @@
 
 ## Setup
 
-1. Install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) and connect the DualSense by USB.
-2. In AMS 2, set **Options → System → Shared Memory** to **Project CARS 2**.
-3. Disable Steam Input for AMS 2, and close DS4Windows and ACC DualSense Feedback.
-4. If you use HidHide, add `AMS2DualSenseFeedback.exe` to its Applications list.
-5. Run `AMS2DualSenseFeedback.exe` from a writable folder, then start AMS 2 and drive.
+1. Open the [latest release](https://github.com/GoktugOcalan95/AMS2-DualSense-Feedback/releases/latest), download the `AMS2DualSenseFeedback` `.zip` file under **Assets**, and extract it to a writable folder.
+2. Install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) and connect the DualSense by USB.
+3. In AMS 2, set **Options → System → Shared Memory** to **Project CARS 2**.
+4. Disable Steam Input for AMS 2, and close DS4Windows if you use it.
+5. If you use HidHide, add `AMS2DualSenseFeedback.exe` to its Applications list.
+6. Run `AMS2DualSenseFeedback.exe` from the extracted folder, then start AMS 2 and drive.
 
 ## Throttle and brake
 
