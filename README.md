@@ -1,5 +1,7 @@
 # AMS2 DualSense Feedback
 
+<img src="docs/screenshot.png" alt="AMS2 DualSense Feedback settings window" width="600">
+
 ## Setup
 
 1. Open the [latest release](https://github.com/GoktugOcalan95/AMS2-DualSense-Feedback/releases/latest), download the `AMS2DualSenseFeedback` `.zip` file under **Assets**, and extract it to a writable folder.
