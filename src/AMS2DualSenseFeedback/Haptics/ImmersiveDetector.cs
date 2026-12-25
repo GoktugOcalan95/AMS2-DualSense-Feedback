@@ -22,11 +22,13 @@ internal sealed class ImmersiveDetector
     // move more all the time. The normal level is the running median.
     private const float NormalAtStart = 0.019f, NormalMin = 0.012f, NormalMax = 0.035f;
     private const float NormalChangePerSecond = 0.002f;
-    private const float MinSpeed = 20 / 3.6f;
+    private const float NormalMinSpeed = 20 / 3.6f;
+    // A parked car still settles on its suspension.
+    private const float ParkedSpeed = 1 / 3.6f;
     private const float RoughStart = 4f, RoughFull = 25f;
-    // On a straight that is a bump about every 1.5 s in a GT3 car, most of them at the same places
-    // every lap. From 5 it would be more than one a second.
-    private const float BumpStart = 6f, BumpFull = 20f;
+    // On a straight that is about one bump a second in a GT3 car, most of them at the same places
+    // every lap.
+    private const float BumpStart = 5f, BumpFull = 20f;
     // How much harder a hit has to be to play right after another one. A bump often starts with a
     // smaller peak.
     private const float HarderBump = 1.2f;
@@ -45,6 +47,10 @@ internal sealed class ImmersiveDetector
     // While shifting, the gear briefly shows neutral and several wrong gears.
     private const double GearSettled = 0.1, NeutralSettled = 0.5;
 
+    private const uint PavedRunOff = 46;
+    // Digging in shakes far less up to the low speed, where this size plays at 20%.
+    private const float DiggingLow = 0.08f, DiggingLowSpeed = 20 / 3.6f, DiggingFullSpeed = 60 / 3.6f;
+
     private readonly float[] _movement = new float[4];
     private readonly Surface[] _surface = new Surface[4];
     private readonly double[] _roughUntil = new double[4];
@@ -60,8 +66,9 @@ internal sealed class ImmersiveDetector
     private double _gearSince;
     private bool _shifting;
 
-    // Called once for every telemetry update.
-    public ImmersiveSignals Update(TelemetrySnapshot t)
+    // Called once for every telemetry update. Wheelspin is the size of the throttle warning, or
+    // null without one.
+    public ImmersiveSignals Update(TelemetrySnapshot t, float? wheelspin)
     {
         double now = t.ObservedTimestamp / (double)Stopwatch.Frequency;
         double dt = now - (_last ?? now);
@@ -74,6 +81,12 @@ internal sealed class ImmersiveDetector
 
         float? collision = Collision(t, now);
         (float? kerb, float? offTrack, float? bump, float? landing) = Suspension(t, now, dt);
+        // Wheels digging into grass or gravel shake the car, but hardly move the suspension.
+        if (wheelspin is { } spin && OnLooseGround(t.Terrain))
+        {
+            float speed = Math.Clamp((t.SpeedMetersPerSecond - DiggingLowSpeed) / (DiggingFullSpeed - DiggingLowSpeed), 0f, 1f);
+            offTrack = MathF.Max(offTrack ?? 0f, spin * (DiggingLow + (1f - DiggingLow) * speed));
+        }
         return new ImmersiveSignals(kerb, offTrack, bump, landing, collision, Shift(t.Gear, now));
     }
 
@@ -98,7 +111,6 @@ internal sealed class ImmersiveDetector
         ReadOnlySpan<float> speeds = [t.SuspensionVelocity.FrontLeft, t.SuspensionVelocity.FrontRight,
             t.SuspensionVelocity.RearLeft, t.SuspensionVelocity.RearRight];
         ReadOnlySpan<uint> terrain = [t.Terrain.FrontLeft, t.Terrain.FrontRight, t.Terrain.RearLeft, t.Terrain.RearRight];
-        bool moving = t.SpeedMetersPerSecond >= MinSpeed;
         float kerb = 0f, offTrack = 0f, road = 0f, hardest = 0f;
         int compressed = 0;
         bool onRough = false;
@@ -121,11 +133,11 @@ internal sealed class ImmersiveDetector
             else
             {
                 road = MathF.Max(road, speed);
-                if (moving)
+                if (t.SpeedMetersPerSecond >= NormalMinSpeed)
                     _normal = Math.Clamp(_normal + MathF.Sign(speed - _normal) * NormalChangePerSecond * (float)dt, NormalMin, NormalMax);
             }
         }
-        if (!moving) return default;
+        if (t.SpeedMetersPerSecond < ParkedSpeed) return default;
 
         float? landing = null;
         if (now >= _landingUntil && compressed >= 2)
@@ -192,9 +204,19 @@ internal sealed class ImmersiveDetector
     private static Surface SurfaceOf(uint terrain) => terrain switch
     {
         10 or 11 or 25 or 40 or 41 => Surface.Kerb,
-        (>= 6 and <= 9) or (>= 15 and <= 18) or 22 or 24 or 27 or 28 or 42 or 43 or 46 => Surface.OffTrack,
+        (>= 6 and <= 9) or (>= 15 and <= 18) or 22 or 24 or 27 or 28 or 42 or 43 or PavedRunOff => Surface.OffTrack,
         _ => Surface.Road
     };
+
+    // At least two wheels, and not on paved run-off.
+    private static bool OnLooseGround(Wheels<uint> terrain)
+    {
+        ReadOnlySpan<uint> wheels = [terrain.FrontLeft, terrain.FrontRight, terrain.RearLeft, terrain.RearRight];
+        int loose = 0;
+        foreach (uint wheel in wheels)
+            if (wheel != PavedRunOff && SurfaceOf(wheel) == Surface.OffTrack) loose++;
+        return loose >= 2;
+    }
 
     private static float Size(float value, float start, float full) => Math.Clamp((value - start) / (full - start), 0f, 1f);
 }

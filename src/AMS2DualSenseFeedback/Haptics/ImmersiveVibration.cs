@@ -27,7 +27,8 @@ internal sealed class ImmersiveVibration
 
     // Warnings are what the Focused mode plays, without the limiter. Each motor plays the
     // strongest of its effects, so nothing goes quiet when something else starts.
-    public (float Large, float Small) Compute(long now, TelemetrySnapshot? telemetry, (float Large, float Small) warnings, bool limiter)
+    public (float Large, float Small) Compute(long now, TelemetrySnapshot? telemetry, (float Large, float Small) warnings, float? wheelspin,
+        bool limiter)
     {
         if (telemetry is null)
         {
@@ -37,7 +38,7 @@ internal sealed class ImmersiveVibration
         if (telemetry != _telemetry)
         {
             _telemetry = telemetry;
-            _signals = _detector.Update(telemetry);
+            _signals = _detector.Update(telemetry, wheelspin);
             StartHits(now);
         }
 
@@ -84,7 +85,7 @@ internal sealed class ImmersiveVibration
     {
         ImmersiveEffect.Kerb => (0f, 0.15f + 0.65f * size),
         ImmersiveEffect.OffTrack => (0.15f + 0.65f * size, 0f),
-        ImmersiveEffect.Bump => age < 0.06 ? (0.10f + 0.40f * size, 0f) : null,
+        ImmersiveEffect.Bump => age < 0.06 ? (0.15f + 0.35f * size, 0f) : null,
         ImmersiveEffect.Landing => age < 0.35 ? ((0.7f + 0.3f * size) * (float)(1 - age / 0.35), 0f) : null,
         ImmersiveEffect.Collision => age < 0.3 ? (0.7f + 0.3f * size, 0.7f + 0.3f * size) : null,
         ImmersiveEffect.Shift => age < 0.06 ? (0.4f, 0.5f) : null,

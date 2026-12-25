@@ -56,7 +56,13 @@ internal sealed class KinematicSlipWall
     private const float OnsetSlipFloor = 0.03f;
     // Generic CG-to-rear-axle distance; the sign matches AMS 2's axes.
     private const float RearLever = 1.30f;
-    // The slip angle says little at walking pace.
+    // The slip angle says little at walking pace, so below this only wheelspin counts.
+    private const float AngleSpeed = 20f; // km/h
+    // Digging in on grass or gravel: the wheels spin on little throttle, with TC cutting it
+    // further, and keep spinning after a small lift.
+    private const float StuckSpeed = 40f; // km/h
+    private const float StuckSlip = 0.30f;
+    private const float MinGas = 0.25f, MinGasStuck = 0.10f;
     private const float RearSlideSpeed = 30f; // km/h
     private const float PriorWeight = 5f;
 
@@ -211,7 +217,7 @@ internal sealed class KinematicSlipWall
             wheelSpeed[i] = omega[i] * scale[i];
             kappa[i] = scalesReady ? (wheelSpeed[i] - ground) / MathF.Max(ground, 5f) : 0f;
         }
-        float rearAngle = MathF.Abs(MathF.Atan2(vx - RearLever * yaw, vf));
+        float rearAngle = speed >= AngleSpeed ? MathF.Abs(MathF.Atan2(vx - RearLever * yaw, vf)) : 0f;
         // Forward is -Z. Signed, so a spin past 90 degrees keeps counting as a slide; driving
         // in reverse would then read 180.
         float slideAngle = MathF.Abs(MathF.Atan2(vx - RearLever * yaw, -Finite(input.VelocityZ)));
@@ -263,12 +269,13 @@ internal sealed class KinematicSlipWall
     {
         float engage = EngageSlip * limit;
         float release = ReleaseSlip * limit;
-        bool driving = scalesReady && gas >= 0.25f && brake <= 0.10f && speed >= 20f;
+        bool stuck = speed < StuckSpeed && slipEffective >= StuckSlip;
+        bool driving = scalesReady && gas >= (stuck ? MinGasStuck : MinGas) && brake <= 0.10f;
         if (_liftLatched)
         {
             // Measure the re-application from the deepest lift, not the first.
             _liftGas = MathF.Min(_liftGas, gas);
-            if (slip < engage || gas > _liftGas + LiftRelease || slip > _liftSlip * RegrowFactor)
+            if (stuck || slip < engage || gas > _liftGas + LiftRelease || slip > _liftSlip * RegrowFactor)
                 _liftLatched = false;
         }
 
@@ -292,7 +299,7 @@ internal sealed class KinematicSlipWall
             // hostage while slip decays. Peak gas, because drivers often
             // squeeze further after the wall starts.
             _peakGas = MathF.Max(_peakGas, gas);
-            bool lifted = gas < _peakGas - LiftRelease && (slip < _slipHistory.Before(time) || slip < engage);
+            bool lifted = !stuck && gas < _peakGas - LiftRelease && (slip < _slipHistory.Before(time) || slip < engage);
             if (!driving || lifted)
                 Release(lifted, gas, slip);
             else if (slip < release)

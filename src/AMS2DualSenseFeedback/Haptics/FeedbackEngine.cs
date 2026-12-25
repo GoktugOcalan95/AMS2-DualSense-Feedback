@@ -64,7 +64,7 @@ internal sealed class FeedbackEngine(EffectPreview preview)
             _ when !live => default,
             _ when settings.VibrationMode == VibrationMode.Vanilla => (nativeLarge / 255f, nativeSmall / 255f),
             _ when settings.VibrationMode == VibrationMode.Focused => Warnings(limiter),
-            _ => _immersive.Compute(now, telemetry, Warnings(withLimiter: false), limiter)
+            _ => _immersive.Compute(now, telemetry, Warnings(withLimiter: false), throttleSlip, limiter)
         };
         float strength = settings.VibrationPercent / 100f;
 
