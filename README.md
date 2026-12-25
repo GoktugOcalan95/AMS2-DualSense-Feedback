@@ -25,7 +25,13 @@ finger, the default), **Wall** (the pedal pushes back the whole time) or **Off**
 
 **Vibration mode** decides what the grips do, and **Vibration strength** how strongly:
 
-- **Focused** (the default) ignores AMS 2's own rumble and is silent unless you should react:
+- **Immersive** (the default) plays everything in Focused, plus what the car is doing:
+  - **Right grip:** kerbs, and the engine very faintly.
+  - **Left grip:** grass and gravel, a tap for a bump, a fading thump for a hard landing.
+  - **Both grips:** a tap for a gear shift, a hard hit for a collision.
+
+  These go quiet while a warning plays, except collisions and hard landings.
+- **Focused** is silent unless you should react:
   - **Right grip:** too much throttle.
   - **Left grip:** too much brake.
   - **Left grip, pulsing:** understeer.
@@ -33,7 +39,7 @@ finger, the default), **Wall** (the pedal pushes back the whole time) or **Off**
   - **Left grip, on the throttle:** you are on the rev limiter, so shift up. Only plays when none of the others do, and never in top gear or below 50 km/h.
 
   All but the last get stronger the further past the limit you are. The first two follow the pedal warnings above, also with pedal feedback off.
-- **Vanilla** plays only AMS 2's own rumble.
+- **Vanilla** plays only AMS 2's own rumble, which the other two ignore.
 
 The **lightbar** has three lights you can switch on separately. If several apply at once, the first in this list wins:
 

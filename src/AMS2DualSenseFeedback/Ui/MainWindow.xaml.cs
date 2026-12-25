@@ -135,15 +135,9 @@ internal sealed partial class MainWindow : Window
             Countdown(PreviewEffect.BrakeFeedback, "Squeeze L2 past 50%"));
         VibrationModeRow.ShowTest(canTest && _settings.VibrationPercent != 0,
             Countdown(PreviewEffect.VanillaVibration, "Feel the grips")
-            ?? Countdown(PreviewEffect.FocusedVibration, GripVibration.InTest(progress)?.Effect switch
-            {
-                GripEffect.Throttle => "Too much throttle",
-                GripEffect.Brake => "Too much brake",
-                GripEffect.Understeer => "Understeer",
-                GripEffect.Slide => "Oversteer",
-                GripEffect.Limiter => "On the rev limiter",
-                _ => "…"
-            }));
+            ?? Countdown(PreviewEffect.FocusedVibration, EffectName(GripVibration.InTest(progress)?.Effect))
+            ?? Countdown(PreviewEffect.ImmersiveVibration, ImmersiveVibration.InTest(progress) is { } effect
+                ? EffectName(effect.Effect) : EffectName(ImmersiveVibration.InWarningTest(progress)?.Effect)));
         LightsRow.ShowTest(canTest && Lightbar.Chosen(_settings).Length != 0,
             Lightbar.InTest(_settings, progress) is { } light ? Countdown(PreviewEffect.Lights, LightName(light)) : null);
 
@@ -204,7 +198,12 @@ internal sealed partial class MainWindow : Window
             "**Pulse:** L2 taps your finger ten times a second and keeps its normal resistance in between.\n" +
             "**Wall:** L2 pushes back the whole time with a stiff buzz.");
         VibrationModeRow.ShowHelp(
-            "**Focused:** the grips stay silent unless you should react. AMS 2’s own rumble is ignored.\n" +
+            "**Immersive:** everything in Focused, plus what the car is doing. Those effects go quiet while a warning plays, " +
+            "except collisions and hard landings.\n" +
+            "• **Right grip:** kerbs, and the engine very faintly.\n" +
+            "• **Left grip:** grass and gravel, a tap for a bump, a fading thump for a hard landing.\n" +
+            "• **Both grips:** a tap for a gear shift, a hard hit for a collision.\n\n" +
+            "**Focused:** the grips stay silent unless you should react. AMS 2’s own rumble is ignored here and in Immersive.\n" +
             "• **Right grip:** too much throttle.\n" +
             "• **Left grip:** too much brake.\n" +
             "• **Left grip, pulsing:** understeer.\n" +
@@ -214,8 +213,8 @@ internal sealed partial class MainWindow : Window
             "pedal feedback off.\n\n" +
             "**Vanilla:** only AMS 2’s own rumble.");
         VibrationStrengthRow.ShowValue(settings.VibrationPercent == 0 ? "Off" : $"{settings.VibrationPercent}%",
-            "How strong the chosen mode is. 100% is as designed, or AMS 2’s own level in Vanilla. In Focused, the right grip " +
-            "already reaches its motor’s full power at 100%, so above that only weaker moments get stronger there. " +
+            "How strong the chosen mode is. 100% is as designed, or AMS 2’s own level in Vanilla. In the other modes, the strongest effects " +
+            "already reach the motors’ full power at 100%, so above that only weaker moments get stronger. " +
             "The arrow keys change it by 1%.");
 
         LightsRow.ShowHelp(
@@ -242,8 +241,33 @@ internal sealed partial class MainWindow : Window
         byte Force(float travel) => PedalResistance.Force(curve, strength, travel);
     }
 
-    private static PreviewEffect VibrationTest(AppSettings settings) => settings.VibrationMode == VibrationMode.Vanilla
-        ? PreviewEffect.VanillaVibration : PreviewEffect.FocusedVibration;
+    private static PreviewEffect VibrationTest(AppSettings settings) => settings.VibrationMode switch
+    {
+        VibrationMode.Vanilla => PreviewEffect.VanillaVibration,
+        VibrationMode.Immersive => PreviewEffect.ImmersiveVibration,
+        _ => PreviewEffect.FocusedVibration
+    };
+
+    private static string EffectName(GripEffect? effect) => effect switch
+    {
+        GripEffect.Throttle => "Too much throttle",
+        GripEffect.Brake => "Too much brake",
+        GripEffect.Understeer => "Understeer",
+        GripEffect.Slide => "Oversteer",
+        GripEffect.Limiter => "On the rev limiter",
+        _ => "…"
+    };
+
+    private static string EffectName(ImmersiveEffect effect) => effect switch
+    {
+        ImmersiveEffect.Kerb => "Kerb",
+        ImmersiveEffect.OffTrack => "Off track",
+        ImmersiveEffect.Bump => "Bump",
+        ImmersiveEffect.Landing => "Hard landing",
+        ImmersiveEffect.Collision => "Collision",
+        ImmersiveEffect.Shift => "Gear shift",
+        _ => "Engine"
+    };
 
     private static string LightName(LightKind light) => light switch
     {

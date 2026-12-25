@@ -14,6 +14,7 @@ internal sealed class FeedbackEngine(EffectPreview preview)
     private const byte BrakeTestStart = 128, BrakeTestEnd = 89;
 
     private readonly GripVibration _grips = new();
+    private readonly ImmersiveVibration _immersive = new();
     private readonly SlipFeedback _slip = new();
     private readonly RevLimiter _limiter = new();
     private readonly ShiftLight _shift = new();
@@ -52,15 +53,18 @@ internal sealed class FeedbackEngine(EffectPreview preview)
 
         TelemetrySnapshot? driven = live ? telemetry : null;
         bool limiter = _limiter.Update(driven);
-        if (!live || settings.VibrationMode != VibrationMode.Focused) _grips.EndSlide();
+        if (!live || settings.VibrationMode == VibrationMode.Vanilla) _grips.EndSlide();
+        if (!live || settings.VibrationMode != VibrationMode.Immersive) _immersive.Stop();
         // The grips warn whatever the pedals are set to.
         (float large, float small) = test switch
         {
             PreviewEffect.VanillaVibration => (VanillaTestLevel, VanillaTestLevel),
             PreviewEffect.FocusedVibration => _grips.Test(now, progress),
+            PreviewEffect.ImmersiveVibration => ImmersiveVibration.Test(_grips, now, progress),
             _ when !live => default,
             _ when settings.VibrationMode == VibrationMode.Vanilla => (nativeLarge / 255f, nativeSmall / 255f),
-            _ => _grips.Compute(now, throttleSlip, brakeSlip, _slip.Reading?.RearSlide ?? 0f, understeer, limiter)
+            _ when settings.VibrationMode == VibrationMode.Focused => Warnings(limiter),
+            _ => Immersive()
         };
         float strength = settings.VibrationPercent / 100f;
 
@@ -70,6 +74,15 @@ internal sealed class FeedbackEngine(EffectPreview preview)
             light = Lightbar.Color(tested);
 
         return new FeedbackFrame(ToByte(large * strength), ToByte(small * strength), brake, throttle, light);
+
+        (float Large, float Small) Warnings(bool withLimiter)
+            => _grips.Compute(now, throttleSlip, brakeSlip, _slip.Reading?.RearSlide ?? 0f, understeer, withLimiter);
+
+        (float Large, float Small) Immersive()
+        {
+            (float Large, float Small) warnings = Warnings(withLimiter: false);
+            return _immersive.Compute(now, telemetry, _grips.Warning ? warnings : null, limiter);
+        }
     }
 
     private static byte ToByte(float level) => (byte)MathF.Round(Math.Clamp(level, 0f, 1f) * 255f);

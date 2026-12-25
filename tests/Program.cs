@@ -62,7 +62,7 @@ Check("Vanilla plays AMS 2's rumble at the chosen strength, Focused ignores it",
     Assert(frame is { LeftActuator: 20, RightActuator: 10 }, $"Vanilla at 50%: {frame}");
     frame = Engine().Compute(At(1), vanilla with { VibrationPercent = 200 }, DrivingState.Driving, null, 200, 20, 0, 0);
     Assert(frame is { LeftActuator: 255, RightActuator: 40 }, $"Vanilla at 200%: {frame}");
-    frame = Engine().Compute(At(1), new AppSettings(), DrivingState.Driving, null, 200, 200, 0, 0);
+    frame = Engine().Compute(At(1), new AppSettings { VibrationMode = VibrationMode.Focused }, DrivingState.Driving, null, 200, 200, 0, 0);
     Assert(frame is { LeftActuator: 0, RightActuator: 0 }, $"Focused: {frame}");
 });
 
@@ -70,17 +70,17 @@ Check("Focused: a slide plays in both grips, and no warning hides it", () =>
 {
     // The limit on slicks is 0.08 rad: 1.25, 1.525, 1.35, 2.15 and 1 times the limit. From 1.47
     // to 2.13 the left grip goes from 20% to 100%, the right from 40% to 100%. Once started it lasts to 1.28.
-    var car = new SlipDrive(new AppSettings());
+    var car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Focused });
     foreach ((float angle, int left, int right) in new[] { (0.100f, 0, 0), (0.122f, 68, 115), (0.108f, 51, 102), (0.172f, 255, 255), (0.080f, 0, 0) })
     {
         FeedbackFrame frame = car.Run(0.05, slip: 0, throttle: 0, angle: angle);
         Assert(Near(frame, left, right), $"slide of {angle}: {frame}");
     }
-    Assert(Near(new SlipDrive(new AppSettings { VibrationPercent = 50 }).Run(0.05, slip: 0, throttle: 0, angle: 0.172f), 128, 128),
+    Assert(Near(new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Focused, VibrationPercent = 50 }).Run(0.05, slip: 0, throttle: 0, angle: 0.172f), 128, 128),
         "strength at 50%");
 
     // A lock is steady and only adds to a small slide's left grip.
-    var locked = new SlipDrive(new AppSettings());
+    var locked = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Focused });
     locked.Run(0.1, slip: -0.25f, throttle: 0, brake: 0.8f, angle: 0.172f);
     Assert(locked.Engine.BrakeSlip is { Active: true }, "no lock");
     foreach ((float slip, float angle, int left, int right) in new[] { (-0.25f, 0.172f, 255, 255), (-0.7f, 0.122f, 255, 115) })
@@ -129,7 +129,7 @@ Check("Focused: the rev limiter runs the left grip until the RPM falls, unless a
     })
     {
         time += 0.01;
-        FeedbackFrame frame = engine.Compute(At(time), new AppSettings(), DrivingState.Driving, new TelemetrySnapshot
+        FeedbackFrame frame = engine.Compute(At(time), new AppSettings { VibrationMode = VibrationMode.Focused }, DrivingState.Driving, new TelemetrySnapshot
         {
             ObservedTimestamp = At(time), Sequence = 2, Session = Names("Car"), GameState = Ams2GameState.Playing,
             Rpm = rpm, MaxRpm = 8000, Gear = gear, GearCount = 6, UnfilteredThrottle = throttle, SpeedMetersPerSecond = speed,
@@ -144,7 +144,7 @@ Check("Focused: the rev limiter runs the left grip until the RPM falls, unless a
 
 Check("Focused: wheelspin doesn't move where a slide starts", () =>
 {
-    var car = new SlipDrive(new AppSettings());
+    var car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Focused });
     float before = car.Engine.Slip!.SlipScale;
     car.Run(0.2, slip: 0.25f);
     car.Run(0.1, slip: 0.5f);
@@ -155,20 +155,101 @@ Check("Focused: wheelspin doesn't move where a slide starts", () =>
 
 Check("Focused: a slide lasts through a spin, but not through a pause or into reverse", () =>
 {
-    var car = new SlipDrive(new AppSettings());
+    var car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Focused });
     FeedbackFrame frame = car.Run(0.05, slip: 0, throttle: 0, angle: 3.1f);
     Assert(Near(frame, 255, 255), $"sliding backwards: {frame}");
     car.Gear = -1;
     frame = car.Run(0.05, slip: 0, throttle: 0, angle: 3.1f);
     Assert(Near(frame, 0, 0), $"reversing: {frame}");
 
-    car = new SlipDrive(new AppSettings());
+    car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Focused });
     car.Run(0.05, slip: 0, throttle: 0, angle: 0.122f);
     car.State = DrivingState.Inactive;
     car.Run(0.05, slip: 0, throttle: 0, angle: 0.122f);
     car.State = DrivingState.Driving;
     frame = car.Run(0.05, slip: 0, throttle: 0, angle: 0.108f);
     Assert(Near(frame, 0, 0), $"below the start after a pause: {frame}");
+});
+
+Check("Immersive: each moment plays its own effect", () =>
+{
+    // The car's normal suspension speed is 0.019. All wheels at 10 times that are a kerb or
+    // gravel of size 0.29, one at 17.5 times a bump of 0.5, two at 57.5 times a landing of 0.5.
+    const float normal = 0.019f;
+    Wheels<float> smooth = new(normal, normal, normal, normal), rough = new(0.19f, 0.19f, 0.19f, 0.19f);
+    foreach ((string moment, uint terrain, Wheels<float> suspension, int left, int right) in new[]
+    {
+        ("smooth road", 0u, smooth, 0, 0), ("rumble strip", 10u, rough, 0, 86), ("gravel", 8u, rough, 86, 0), ("smooth run-off", 46u, smooth, 0, 0)
+    })
+    {
+        SlipDrive car = Car();
+        car.Terrain = new(terrain, terrain, terrain, terrain);
+        car.SuspensionVelocity = suspension;
+        FeedbackFrame frame = Coast(car, 0.05);
+        Assert(Near(frame, left, right), $"{moment}: {frame}");
+    }
+
+    // One update, then the effect just after it, and once it is over.
+    foreach ((string moment, Wheels<float> suspension, int start, double length) in new[]
+    {
+        ("bump", smooth with { RearLeft = 0.3325f }, 96, 0.06), ("landing", smooth with { FrontLeft = 1.0925f, FrontRight = 1.0925f }, 217, 0.35)
+    })
+    {
+        SlipDrive car = Car();
+        car.SuspensionVelocity = suspension;
+        Coast(car, 0.004);
+        car.SuspensionVelocity = smooth;
+        FeedbackFrame frame = Coast(car, 0.004);
+        Assert(Math.Abs(frame.LeftActuator - start) <= 3 && frame.RightActuator == 0, $"{moment}: {frame}");
+        Assert(Near(Coast(car, length), 0, 0), $"{moment} didn't end");
+    }
+
+    // One shift through neutral and a wrong gear.
+    SlipDrive shifting = Car();
+    int taps = 0;
+    bool playing = false;
+    foreach (int gear in new[] { 4, 0, 1, 5, 5, 5, 5, 5 })
+    {
+        shifting.Gear = gear;
+        for (int step = 0; step < 10; step++)
+        {
+            FeedbackFrame frame = Coast(shifting, 0.004);
+            Assert(Near(frame, 0, 0) || Near(frame, 102, 128), $"shift: {frame}");
+            if (frame.LeftActuator > 0 && !playing) taps++;
+            playing = frame.LeftActuator > 0;
+        }
+    }
+    Assert(taps == 1, $"{taps} taps for one shift");
+
+    // The engine at standstill, half its revs: 4% x 0.85.
+    SlipDrive idling = Car();
+    (idling.Speed, idling.Rpm) = (0f, 4000f);
+    Assert(Near(Coast(idling, 0.6), 0, 9), "engine");
+
+    static SlipDrive Car() => new(new AppSettings { VibrationMode = VibrationMode.Immersive });
+    static FeedbackFrame Coast(SlipDrive car, double seconds) => car.Run(seconds, slip: 0, throttle: 0);
+});
+
+Check("Immersive: a warning silences everything but a collision, which a pause ends", () =>
+{
+    // Gravel and the engine under a throttle warning, which has to feel as it does in Focused.
+    var focused = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Focused });
+    var immersive = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Immersive })
+        { Terrain = new(8, 8, 8, 8), SuspensionVelocity = new(0.3f, 0.3f, 0.3f, 0.3f), Rpm = 6000 };
+    Assert(immersive.Run(0.05, slip: 0, throttle: 0).LeftActuator > 0, "no gravel to silence");
+    focused.Run(0.05, slip: 0, throttle: 0);
+    FeedbackFrame expected = focused.RunUntilWarning(slip: 0.4f), frame = immersive.RunUntilWarning(slip: 0.4f);
+    Assert(expected is { LeftActuator: 0, RightActuator: > 0 } && frame == expected, $"Focused {expected}, Immersive {frame}");
+
+    // 40 to 36 m/s at once is about 8 g.
+    immersive.Speed = 36;
+    frame = immersive.Run(0.05, slip: 0.4f);
+    Assert(frame.LeftActuator is > 178 and < 205 && frame.RightActuator == frame.LeftActuator, $"collision: {frame}");
+    immersive.State = DrivingState.Inactive;
+    immersive.Run(0.1, slip: 0, throttle: 0);
+    (immersive.State, immersive.Terrain, immersive.Rpm) = (DrivingState.Driving, default, 0f);
+    frame = immersive.Run(0.004, slip: 0, throttle: 0);
+    Assert(Near(frame, 0, 0), $"after a pause: {frame}");
 });
 
 Check("Everything is off unless the car is being driven", () =>
@@ -465,7 +546,6 @@ void Check(string name, Action body)
 // wheels turn negative. It starts with its wheels and drivetrain learned.
 sealed class SlipDrive
 {
-    private const float Speed = 40f;
     private readonly AppSettings _settings;
     private double _time = 1;
 
@@ -474,6 +554,11 @@ sealed class SlipDrive
     public uint SessionState { get; set; } = 1;
     public DrivingState State { get; set; } = DrivingState.Driving;
     public int Gear { get; set; } = 4;
+    public float Speed { get; set; } = 40f;
+    public float Rpm { get; set; }
+    public Wheels<uint> Terrain { get; set; }
+    // The level a car starts with before its own is learned.
+    public Wheels<float> SuspensionVelocity { get; set; } = new(0.019f, 0.019f, 0.019f, 0.019f);
 
     public SlipDrive(AppSettings settings)
     {
@@ -504,6 +589,7 @@ sealed class SlipDrive
         {
             ObservedTimestamp = now, Sequence = 2, Session = Session, SessionState = SessionState,
             GameState = Ams2GameState.Playing, SpeedMetersPerSecond = Speed, Gear = Gear, Throttle = throttle, Brake = brake,
+            Rpm = Rpm, MaxRpm = 8000, Terrain = Terrain, SuspensionVelocity = SuspensionVelocity,
             AntiLockSetting = -1, TyreFlags = new(7, 7, 7, 7),
             LocalVelocity = new(Speed * MathF.Sin(angle), 0, -Speed * MathF.Cos(angle)), LocalAcceleration = new(0, 0, -3),
             TyreRps = new(-Speed / 0.34f, -Speed / 0.34f, -Speed * (1 + slip) / 0.354f, -Speed * (1 + slip) / 0.354f)

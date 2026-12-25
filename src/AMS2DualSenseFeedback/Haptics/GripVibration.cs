@@ -4,7 +4,7 @@ namespace AMS2DualSenseFeedback.Haptics;
 
 internal enum GripEffect { Throttle, Brake, Understeer, Slide, Limiter }
 
-// The Focused mode: which motor runs says what is wrong, its strength how much.
+// The Focused mode, and the warnings of the Immersive one: which motor runs says what is wrong, its strength how much.
 // Too much throttle is the small motor, in the right grip next to R2. Too much
 // brake is the large one, in the left grip next to L2, understeer pulses it, and a rear
 // slide is both. Staying on the rev limiter is the large one too, which is clear without a
@@ -20,7 +20,7 @@ internal sealed class GripVibration
     private const float LargeMin = 0.20f, LargeMax = 1.00f;
     // The small motor feels weaker.
     private const float SmallMin = 0.40f, SmallMax = 1.00f;
-    private const float LimiterLevel = 0.60f;
+    public const float LimiterLevel = 0.60f;
     // Rear slip angle, where 1 is the tyre type's assumed limit. In the recorded drives
     // of 8 cars a lower start also played in corners taken cleanly, and this one still
     // caught every slide of 10 degrees or more.
@@ -35,6 +35,9 @@ internal sealed class GripVibration
 
     private long? _understeerSince;
     private bool _sliding;
+
+    // On for as long as a warning lasts, also between two pulses. The limiter doesn't count.
+    public bool Warning { get; private set; }
 
     // Throttle, brake and understeer are how far past the limit each one is, or null without a
     // warning. Each motor plays the stronger of its effects, so none hides another. The
@@ -75,7 +78,8 @@ internal sealed class GripVibration
         else _understeerSince ??= now;
         bool pulse = _understeerSince is { } since
             && (now - since) / (double)Stopwatch.Frequency % UndersteerCycleSeconds < UndersteerCycleSeconds / 2;
-        if (limiter && throttle is null && brake is null && understeer is null && slide is null)
+        Warning = throttle is not null || brake is not null || understeer is not null || slide is not null;
+        if (limiter && !Warning)
             return (LimiterLevel, 0f);
         return (Strongest(LargeMin, LargeMax, brake, pulse ? understeer : null, slide),
             Strongest(SmallMin, SmallMax, throttle, slide));

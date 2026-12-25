@@ -13,7 +13,7 @@ internal enum ResistanceStrength { Lightest, Lighter, Standard, Heavier, Heavies
 internal enum FeedbackType { Off, Pulse, Wall }
 
 [JsonConverter(typeof(JsonStringEnumConverter<VibrationMode>))]
-internal enum VibrationMode { Vanilla, Focused }
+internal enum VibrationMode { Vanilla, Immersive, Focused }
 
 internal sealed record AppSettings
 {
@@ -25,7 +25,7 @@ internal sealed record AppSettings
     public ResistanceCurve BrakeResistanceCurve { get; init; } = ResistanceCurve.Progressive;
     public ResistanceStrength BrakeResistanceStrength { get; init; } = ResistanceStrength.Standard;
     public FeedbackType BrakeFeedbackType { get; init; } = FeedbackType.Pulse;
-    public VibrationMode VibrationMode { get; init; } = VibrationMode.Focused;
+    public VibrationMode VibrationMode { get; init; } = VibrationMode.Immersive;
     public int VibrationPercent { get; init; } = 100;
     public bool ShiftLight { get; init; } = true;
     public bool TcLight { get; init; }
@@ -40,7 +40,7 @@ internal sealed record AppSettings
         BrakeResistanceCurve = Known(BrakeResistanceCurve, ResistanceCurve.Progressive),
         BrakeResistanceStrength = Known(BrakeResistanceStrength, ResistanceStrength.Standard),
         BrakeFeedbackType = Known(BrakeFeedbackType, FeedbackType.Pulse),
-        VibrationMode = Known(VibrationMode, VibrationMode.Focused),
+        VibrationMode = Known(VibrationMode, VibrationMode.Immersive),
         VibrationPercent = Math.Clamp(VibrationPercent, 0, MaxVibrationPercent)
     };
 
