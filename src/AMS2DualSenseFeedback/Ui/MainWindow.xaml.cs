@@ -44,6 +44,9 @@ internal sealed partial class MainWindow : Window
         _settingsPath = settingsPath;
         _preview = preview;
         InitializeComponent();
+#if NO_TOOLS
+        ToolsSection.Visibility = Visibility.Collapsed;
+#endif
         MaxHeight = SystemParameters.WorkArea.Height;
         VersionText.Text = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}";
         Title = $"{Title} {VersionText.Text}";

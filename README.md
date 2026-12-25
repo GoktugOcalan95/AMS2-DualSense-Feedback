@@ -52,7 +52,7 @@ The app learns the grip limit for each car while you drive: a rough value in a f
 
 ## Lightbar
 
-The lightbar shows a colour when a chosen event happens. All **Light toggles** are off by default. If you enable several, the highest in this table has priority.
+The lightbar shows a colour when the chosen event happens.
 
 | Light toggle | Colour | On when |
 | --- | --- | --- |
@@ -60,22 +60,39 @@ The lightbar shows a colour when a chosen event happens. All **Light toggles** a
 | **ABS Active** | Red | Lights up when ABS activates |
 | **TC Active** | Yellow | Lights up when Traction control cuts power |
 
+If you enable several lights, the priority is the order of the table.
+
+## Build
+
+Build and test the code:
+
+```
+dotnet build AMS2DualSenseFeedback.sln
+dotnet run --project tests/AMS2DualSenseFeedback.Tests.csproj
+```
+
+Publish an app folder you can run on its own, with one of two profiles:
+
+| Profile | Telemetry capture availability | Output folder |
+| --- | --- | --- |
+| **Portable** | No | `dist/AMS2DualSenseFeedback-<version>/` |
+| **Developer** | Yes | `dist/AMS2DualSenseFeedback-<version>-telemetry/` |
+
+```
+dotnet publish src/AMS2DualSenseFeedback -p:PublishProfile=Portable
+dotnet publish src/AMS2DualSenseFeedback -p:PublishProfile=Developer
+```
+
+`Version` is raised in the project file for each new build.
+
 ## Tools
+
+Only in the `Developer` build.
 
 | Button | What it does |
 | --- | --- |
 | **Start Telemetry Capture** | Records to a `.csv.gz` file in `captures\`; you can start it at any time |
 | **Open Captures** | Opens the `captures\` folder |
-
-## Build
-
-```
-dotnet build AMS2DualSenseFeedback.sln
-dotnet run --project tests/AMS2DualSenseFeedback.Tests.csproj
-dotnet publish src/AMS2DualSenseFeedback -p:PublishProfile=Portable
-```
-
-The publish command writes to `dist/AMS2DualSenseFeedback-<version>/`. Raise `Version` in the project file for each new build.
 
 ## License
 

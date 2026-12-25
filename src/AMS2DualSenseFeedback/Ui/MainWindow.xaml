@@ -96,24 +96,26 @@
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Lightbar" />
-            <ui:SettingRow x:Name="LightsRow" Margin="0,0,0,18" Hint="Lightbar turns on with colour" Title="Light toggles" />
+            <ui:SettingRow x:Name="LightsRow" Hint="Lightbar turns on with colour" Title="Light toggles" />
 
-            <Border Style="{StaticResource Divider}" />
-            <TextBlock Margin="0,17,0,9" Style="{StaticResource Text.Section}" Text="Tools" />
-            <StackPanel Orientation="Horizontal">
-                <Button x:Name="CaptureButton" Height="34" Padding="16,0" Click="Capture_Click">
-                    <StackPanel Orientation="Horizontal">
-                        <Border x:Name="CaptureMark" Width="8" Height="8" Margin="0,1,8,0" />
-                        <TextBlock x:Name="CaptureText" />
-                    </StackPanel>
-                </Button>
-                <Button Height="34" Margin="10,0,0,0" Padding="16,0" Click="OpenCaptures_Click" Content="Open Captures"
-                        Style="{StaticResource Button.Base}" />
+            <StackPanel x:Name="ToolsSection" Margin="0,18,0,0">
+                <Border Style="{StaticResource Divider}" />
+                <TextBlock Margin="0,17,0,9" Style="{StaticResource Text.Section}" Text="Tools" />
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="CaptureButton" Height="34" Padding="16,0" Click="Capture_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Border x:Name="CaptureMark" Width="8" Height="8" Margin="0,1,8,0" />
+                            <TextBlock x:Name="CaptureText" />
+                        </StackPanel>
+                    </Button>
+                    <Button Height="34" Margin="10,0,0,0" Padding="16,0" Click="OpenCaptures_Click" Content="Open Captures"
+                            Style="{StaticResource Button.Base}" />
+                </StackPanel>
+                <DockPanel Margin="0,9,0,0">
+                    <Ellipse x:Name="RecordingDot" Width="8" Height="8" Margin="0,1,7,0" Fill="{StaticResource Brush.RecordingDot}" />
+                    <TextBlock x:Name="CaptureStatus" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" />
+                </DockPanel>
             </StackPanel>
-            <DockPanel Margin="0,9,0,0">
-                <Ellipse x:Name="RecordingDot" Width="8" Height="8" Margin="0,1,7,0" Fill="{StaticResource Brush.RecordingDot}" />
-                <TextBlock x:Name="CaptureStatus" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" />
-            </DockPanel>
         </StackPanel>
         </ScrollViewer>
     </DockPanel>
