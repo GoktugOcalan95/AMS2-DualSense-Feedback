@@ -24,7 +24,12 @@ internal sealed class ImmersiveDetector
     private const float NormalChangePerSecond = 0.002f;
     private const float MinSpeed = 20 / 3.6f;
     private const float RoughStart = 4f, RoughFull = 25f;
-    private const float BumpStart = 10f, BumpFull = 25f;
+    // On a straight that is a bump about every 1.5 s in a GT3 car, most of them at the same places
+    // every lap. From 5 it would be more than one a second.
+    private const float BumpStart = 6f, BumpFull = 20f;
+    // How much harder a hit has to be to play right after another one. A bump often starts with a
+    // smaller peak.
+    private const float HarderBump = 1.2f;
     private const float LandingStart = 35f, LandingFull = 80f;
 
     // Hits on a kerb come about 13 ms apart, too fast for the motors, so the rumble holds
@@ -48,7 +53,7 @@ internal sealed class ImmersiveDetector
     private double? _last;
     private string? _car;
     private float _normal;
-    private float _bumpPeak;
+    private float _bumpPeak, _lastBump;
     private double _bumpUntil, _landingUntil, _collisionSince;
     private float _collisionSize;
     private int _gear, _settledGear;
@@ -127,15 +132,15 @@ internal sealed class ImmersiveDetector
         {
             landing = Size(hardest / _normal, LandingStart, LandingFull);
             _landingUntil = now + LandingPause;
-            _bumpUntil = now + BumpPause;
+            (_lastBump, _bumpUntil) = (hardest, now + BumpPause);
         }
 
         float? bump = null;
         // Waits for the peak, one update later, to know the size.
-        if (!onRough && road < _bumpPeak && now >= _bumpUntil)
+        if (!onRough && road < _bumpPeak && (now >= _bumpUntil || _bumpPeak >= HarderBump * _lastBump))
         {
             bump = Size(_bumpPeak / _normal, BumpStart, BumpFull);
-            _bumpUntil = now + BumpPause;
+            (_lastBump, _bumpUntil) = (_bumpPeak, now + BumpPause);
         }
         _bumpPeak = !onRough && road >= BumpStart * _normal ? road : 0f;
         // Still the same bump.

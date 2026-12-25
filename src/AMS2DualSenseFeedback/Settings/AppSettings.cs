@@ -27,7 +27,7 @@ internal sealed record AppSettings
     public FeedbackType BrakeFeedbackType { get; init; } = FeedbackType.Pulse;
     public VibrationMode VibrationMode { get; init; } = VibrationMode.Immersive;
     public int VibrationPercent { get; init; } = 100;
-    public bool ShiftLight { get; init; } = true;
+    public bool ShiftLight { get; init; }
     public bool TcLight { get; init; }
     public bool AbsLight { get; init; }
 

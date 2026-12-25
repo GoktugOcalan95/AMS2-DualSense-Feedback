@@ -84,7 +84,7 @@ internal sealed class ImmersiveVibration
     {
         ImmersiveEffect.Kerb => (0f, 0.15f + 0.65f * size),
         ImmersiveEffect.OffTrack => (0.15f + 0.65f * size, 0f),
-        ImmersiveEffect.Bump => age < 0.06 ? (0.25f + 0.25f * size, 0f) : null,
+        ImmersiveEffect.Bump => age < 0.06 ? (0.10f + 0.40f * size, 0f) : null,
         ImmersiveEffect.Landing => age < 0.35 ? ((0.7f + 0.3f * size) * (float)(1 - age / 0.35), 0f) : null,
         ImmersiveEffect.Collision => age < 0.3 ? (0.7f + 0.3f * size, 0.7f + 0.3f * size) : null,
         ImmersiveEffect.Shift => age < 0.06 ? (0.4f, 0.5f) : null,

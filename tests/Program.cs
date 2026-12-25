@@ -174,7 +174,8 @@ Check("Focused: a slide lasts through a spin, but not through a pause or into re
 Check("Immersive: each moment plays its own effect", () =>
 {
     // The car's normal suspension speed is 0.019. All wheels at 10 times that are a kerb or
-    // gravel of size 0.29, one at 17.5 times a bump of 0.5, two at 57.5 times a landing of 0.5.
+    // gravel of size 0.29, one at 7 and 17.5 times bumps of 0.07 and 0.8, two at 57.5 times a
+    // landing of 0.5.
     const float normal = 0.019f;
     Wheels<float> smooth = new(normal, normal, normal, normal), rough = new(0.19f, 0.19f, 0.19f, 0.19f);
     foreach ((string moment, uint terrain, Wheels<float> suspension, int left, int right) in new[]
@@ -192,7 +193,7 @@ Check("Immersive: each moment plays its own effect", () =>
     // One update, then the effect just after it, and once it is over.
     foreach ((string moment, Wheels<float> suspension, int start, double length) in new[]
     {
-        ("bump", smooth with { RearLeft = 0.3325f }, 96, 0.06), ("landing", smooth with { FrontLeft = 1.0925f, FrontRight = 1.0925f }, 217, 0.35)
+        ("small bump", smooth with { RearLeft = 0.133f }, 33, 0.06), ("bump", smooth with { RearLeft = 0.3325f }, 109, 0.06), ("landing", smooth with { FrontLeft = 1.0925f, FrontRight = 1.0925f }, 217, 0.35)
     })
     {
         SlipDrive car = Car();
@@ -202,6 +203,17 @@ Check("Immersive: each moment plays its own effect", () =>
         FeedbackFrame frame = Coast(car, 0.004);
         Assert(Math.Abs(frame.LeftActuator - start) <= 3 && frame.RightActuator == 0, $"{moment}: {frame}");
         Assert(Near(Coast(car, length), 0, 0), $"{moment} didn't end");
+    }
+
+    // A big bump right after a small one.
+    SlipDrive bumpy = Car();
+    foreach ((float hit, int left) in new[] { (0.133f, 33), (0.3325f, 109) })
+    {
+        bumpy.SuspensionVelocity = smooth with { RearLeft = hit };
+        Coast(bumpy, 0.004);
+        bumpy.SuspensionVelocity = smooth;
+        FeedbackFrame frame = Coast(bumpy, 0.02);
+        Assert(Math.Abs(frame.LeftActuator - left) <= 3, $"bump of {hit}: {frame}");
     }
 
     // One shift through neutral and a wrong gear.
@@ -448,8 +460,8 @@ Check("The shift light doesn't flicker, and the lightbar shows shift before ABS 
 {
     LightColor dark = default, blue = new(0, 90, 255), yellow = new(255, 220, 0), red = new(255, 0, 0);
     const uint tc = 1 << 6;
-    var shift = new AppSettings();
-    var aids = new AppSettings { ShiftLight = false, TcLight = true, AbsLight = true };
+    var shift = new AppSettings { ShiftLight = true };
+    var aids = new AppSettings { TcLight = true, AbsLight = true };
     AppSettings all = aids with { ShiftLight = true };
 
     FeedbackEngine engine = Engine();
@@ -631,7 +643,7 @@ sealed class ShiftDrive(Func<float, float> torque, float climb = 1000)
             _time += 0.004;
             float wheel = -rpm / (100 * MathF.Pow(0.8f, gear));
             long now = (long)(Stopwatch.Frequency * _time);
-            LightColor light = Engine.Compute(now, new AppSettings(), DrivingState.Driving, new TelemetrySnapshot
+            LightColor light = Engine.Compute(now, new AppSettings { ShiftLight = true }, DrivingState.Driving, new TelemetrySnapshot
             {
                 ObservedTimestamp = now, Sequence = 2, GameState = Ams2GameState.Playing,
                 Session = new(Car, "GT3", "Monza", "GP", new("Slick", "Slick", "Slick", "Slick")),
