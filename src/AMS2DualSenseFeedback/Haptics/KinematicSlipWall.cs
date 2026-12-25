@@ -74,10 +74,13 @@ internal sealed class KinematicSlipWall
     private const int DriveSize = 20;
     private const int ObservationSize = 64;
     private const int HistorySize = 4;
+    private const int RelearnSamples = 20;
 
     private readonly float[] _ema = new float[4];
     private readonly float[] _envelopeScale = new float[4];
     private readonly int[] _zeroTorqueSamples = new int[4];
+    private readonly float[] _rejectedRatio = new float[4];
+    private readonly int[] _rejectedCount = new int[4];
     private readonly float[][] _envelope = [new float[EnvelopeSize], new float[EnvelopeSize], new float[EnvelopeSize], new float[EnvelopeSize]];
     private readonly int[] _envelopeCount = new int[4];
     private readonly int[] _envelopeNext = new int[4];
@@ -149,6 +152,7 @@ internal sealed class KinematicSlipWall
         Array.Clear(_ema);
         Array.Clear(_envelopeScale);
         Array.Clear(_zeroTorqueSamples);
+        Array.Clear(_rejectedCount);
         Array.Clear(_envelopeCount);
         Array.Clear(_envelopeNext);
         _trackCount = _trackNext = 0;
@@ -341,18 +345,28 @@ internal sealed class KinematicSlipWall
         if (gear >= 0 && vf > 8f && MathF.Abs(yaw) < 0.05f && brake < 0.02f)
         {
             bool zeroTorque = gear == 0 || gas < 0.15f || (MathF.Abs(gz) < 0.05f && vf < 25f);
+            // Lifting after a launch can leave the rear wheels spinning for a moment, which must
+            // not be their first size. No car has front wheels this much bigger than its rear ones.
+            // Later it does little harm, and skipping it then makes the size drift up.
+            bool rearSpins = omega[2] + omega[3] > 1.10f * (omega[0] + omega[1]);
             float alpha = 1f - MathF.Exp(-(float)frameDt / (vf > 25f ? 0.056f : 0.19f));
             for (int i = 0; i < 4; i++)
             {
                 if (omega[i] <= 0.5f) continue;
                 float ratio = vf / omega[i];
                 float current = EffectiveScale(i);
+                bool rollsFreely = zeroTorque && !(rearSpins && i >= 2 && _zeroTorqueSamples[i] < 3);
                 // Outliers only count against an EMA primed by zero-torque frames.
                 // The envelope must accept anything: a launch burnout can seed it
                 // low, and only later, higher samples can correct it.
-                if (_zeroTorqueSamples[i] >= 3 && MathF.Abs(ratio / current - 1f) > 0.40f) continue;
-                if (zeroTorque)
+                if (_zeroTorqueSamples[i] >= 3 && MathF.Abs(ratio / current - 1f) > 0.40f)
                 {
+                    if (rollsFreely) Relearn(i, ratio);
+                    continue;
+                }
+                if (rollsFreely)
+                {
+                    _rejectedCount[i] = 0;
                     float start = _ema[i] > 0f ? _ema[i] : current > 0f ? current : ratio;
                     _ema[i] = start + (ratio - start) * alpha;
                     _zeroTorqueSamples[i]++;
@@ -385,12 +399,13 @@ internal sealed class KinematicSlipWall
         }
 
         // 1d: drivetrain from which axle slips under straight acceleration.
-        // All-wheel drive stays open to correction: wheel sizes learned at pit speed can be
-        // 1% off, enough to make an undriven axle look driven in the first corner.
+        // Always open to correction: wheel sizes learned at pit speed can be 1% off, enough to
+        // make an undriven axle look driven in the first corner, and after a launch with
+        // wheelspin they can be off by more, which even mistakes rear for front-wheel drive.
         // In a straight line both wheels of an axle slip alike. When they don't, one
-        // wheel's size is off for the moment, which mustn't undo all-wheel drive.
+        // wheel's size is off for the moment, which mustn't change anything.
         bool axlesAgree = MathF.Abs(kappa[0] - kappa[1]) < 0.005f && MathF.Abs(kappa[2] - kappa[3]) < 0.005f;
-        if ((Drivetrain == Drivetrain.Unknown || Drivetrain == Drivetrain.All && axlesAgree) && scalesReady && forward && !blanked &&
+        if ((Drivetrain == Drivetrain.Unknown || axlesAgree) && scalesReady && forward && !blanked &&
             vf > 15f && MathF.Abs(yaw) < 0.10f && gas > 0.50f && brake < 0.02f)
         {
             _frontDrive[_driveCount] = 0.5f * (kappa[0] + kappa[1]);
@@ -403,7 +418,7 @@ internal sealed class KinematicSlipWall
                 // undriven wheels look driven; only trust AWD on EMA scales.
                 bool emaScales = _zeroTorqueSamples[0] >= 3 && _zeroTorqueSamples[1] >= 3 &&
                     _zeroTorqueSamples[2] >= 3 && _zeroTorqueSamples[3] >= 3;
-                if (Drivetrain == Drivetrain.All)
+                if (Drivetrain != Drivetrain.Unknown)
                 {
                     // Only a clear case counts: one axle slips a lot, the other not at all.
                     if (rear > 0.030f && front < 0.005f) Drivetrain = Drivetrain.Rear;
@@ -456,6 +471,17 @@ internal sealed class KinematicSlipWall
         _lastObservation = time;
         float median = Percentile(_observations.AsSpan(0, _observationCount), 0.5f);
         _multiplier = (PriorWeight + _observationCount * median) / (PriorWeight + _observationCount);
+    }
+
+    // Rejected samples that keep agreeing with each other mean the learned size is wrong.
+    private void Relearn(int wheel, float ratio)
+    {
+        bool agrees = _rejectedCount[wheel] > 0 && MathF.Abs(ratio / _rejectedRatio[wheel] - 1f) < 0.05f;
+        _rejectedCount[wheel] = agrees ? _rejectedCount[wheel] + 1 : 1;
+        _rejectedRatio[wheel] = ratio;
+        if (_rejectedCount[wheel] < RelearnSamples) return;
+        _ema[wheel] = ratio;
+        _rejectedCount[wheel] = 0;
     }
 
     // Zero until primed: three zero-torque frames or a filled envelope.

@@ -19,6 +19,9 @@ internal sealed class SlipFeedback
     // Combined slip where the throttle warning is strongest. In the recorded drives no
     // warning that stayed below this turned into a slide of more than 10 degrees.
     private const float ThrottleFull = 3f;
+    // TC's flag can end just before the game gives the throttle back. In the recorded drives
+    // that took 12 ms at most.
+    private const double TcRecoverySeconds = 0.020;
     private const uint FormationLap = 4, Race = 5;
 
     private readonly KinematicSlipWall _throttle = new(SlipPrior.Slick);
@@ -26,8 +29,8 @@ internal sealed class SlipFeedback
     private readonly UndersteerDetector _understeer = new(SlipPrior.Slick);
     private TelemetrySnapshot? _previous;
     private (SessionInfo, uint)? _learnedIn;
-    // Read by the window too.
-    private volatile SlipReading? _reading;
+    private double _tcUntil = double.NegativeInfinity;
+    private SlipReading? _reading;
 
     // Null until a car has been driven.
     public SlipReading? Reading => _reading;
@@ -84,12 +87,13 @@ internal sealed class SlipFeedback
             }
         }
         double time = Seconds(t.ObservedTimestamp);
+        if (t.TractionControlActive) _tcUntil = time + TcRecoverySeconds;
         _throttle.Update(new SlipWallInput(
             t.SpeedMetersPerSecond * 3.6f, t.LocalVelocity.X, t.LocalVelocity.Z, t.AngularVelocity.Y,
             t.LocalAcceleration.Z / 9.81f,
             t.TyreRps.FrontLeft, t.TyreRps.FrontRight, t.TyreRps.RearLeft, t.TyreRps.RearRight,
             // Not the pedal during a shift, when the power is really off.
-            t.Throttle, t.TractionControlActive ? t.UnfilteredThrottle : t.Throttle, t.Brake, t.Gear), time, ThrottleLimit);
+            t.Throttle, time <= _tcUntil ? t.UnfilteredThrottle : t.Throttle, t.Brake, t.Gear), time, ThrottleLimit);
         _reading = new SlipReading(_throttle.Active, _throttle.CombinedSlip, _throttle.SlipScale, _throttle.Drivetrain,
             _throttle.RearSlide);
         _brake.Update(t, time, _throttle.Calibration);

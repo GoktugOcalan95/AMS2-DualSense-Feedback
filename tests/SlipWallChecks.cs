@@ -158,6 +158,32 @@ internal static class SlipWallChecks
             Assert(engaged, "rear wheel scales stayed locked to the burnout");
         });
 
+        check("Slip wall: lifting while the wheels still spin after a launch doesn't leave wrong sizes or a wrong drivetrain", () =>
+        {
+            KinematicSlipWall After(float front, float rear, double coast)
+            {
+                var wall = new KinematicSlipWall(SlipPrior.Slick);
+                double time = 1;
+                void Run(double seconds, SlipWallInput input)
+                { for (double end = time + seconds - 1e-6; time < end;) wall.Update(input, time += Frame); }
+                Run(0.32, Car(rear, rear, gas: 1f, front: front, v: 10f));
+                Run(0.08, Car(rear, rear, gas: 0f, front: front, v: 10f));
+                Run(1, Car(0.02f, 0.02f));
+                Run(coast, Car(0, 0, gas: 0.1f));
+                Run(1, Car(0.05f, 0.05f));
+                return wall;
+            }
+            static bool Right(KinematicSlipWall wall)
+                => MathF.Abs(wall.Calibration.Scale.FrontLeft / 0.343f - 1) < 0.01f && MathF.Abs(wall.Calibration.Scale.RearLeft / 0.354f - 1) < 0.01f;
+
+            Assert(Right(After(front: 0, rear: 0.5f, coast: 0.1)), "rear wheels: the spin was learned as their size");
+            // Nothing tells that all four spin, so it takes some coasting.
+            Assert(Right(After(front: 0.5f, rear: 0.5f, coast: 1)), "all wheels: the wrong size stayed");
+            // Too little spin to notice, but enough to make the front wheels look driven.
+            Assert(After(front: 0, rear: 0.08f, coast: 0).Drivetrain == Drivetrain.Front, "setup did not mistake it");
+            Assert(After(front: 0, rear: 0.08f, coast: 1).Drivetrain == Drivetrain.Rear, "stayed front-wheel drive");
+        });
+
         check("Slip wall: a rear-wheel drive car mistaken for all-wheel drive is corrected, a real one isn't", () =>
         {
             Drivetrain After(float front)

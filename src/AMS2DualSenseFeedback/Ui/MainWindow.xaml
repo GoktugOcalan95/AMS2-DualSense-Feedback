@@ -14,8 +14,8 @@
     UseLayoutRounding="True"
     WindowStartupLocation="CenterScreen"
     WindowStyle="None">
-    <StackPanel>
-        <Border Background="{StaticResource Brush.Header}" BorderBrush="{StaticResource Brush.Divider}" BorderThickness="0,0,0,1"
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{StaticResource Brush.Header}" BorderBrush="{StaticResource Brush.Divider}" BorderThickness="0,0,0,1"
                 MouseLeftButtonDown="Header_MouseLeftButtonDown">
             <StackPanel>
                 <Grid Height="46">
@@ -68,7 +68,9 @@
             </StackPanel>
         </Border>
 
-        <StackPanel Margin="24,20,24,23">
+        <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
+        <!-- A fixed width, so the scroll bar takes the margin and not the rows. -->
+        <StackPanel Width="572" Margin="24,20,0,23" HorizontalAlignment="Left">
             <Grid Margin="0,0,0,10">
                 <TextBlock Style="{StaticResource Text.Section}" Text="Throttle" />
                 <TextBlock x:Name="PauseToTest" HorizontalAlignment="Right" FontSize="13" Foreground="{StaticResource Brush.TextSecondary}"
@@ -113,5 +115,6 @@
                 <TextBlock x:Name="CaptureStatus" FontSize="12" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" />
             </DockPanel>
         </StackPanel>
-    </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
 </Window>

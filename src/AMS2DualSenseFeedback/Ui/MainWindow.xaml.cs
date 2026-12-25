@@ -44,6 +44,8 @@ internal sealed partial class MainWindow : Window
         _settingsPath = settingsPath;
         _preview = preview;
         InitializeComponent();
+        // The settings scroll on a screen that is too low for all of them.
+        MaxHeight = SystemParameters.WorkArea.Height;
         VersionText.Text = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}";
         Title = $"{Title} {VersionText.Text}";
 
@@ -287,8 +289,9 @@ internal sealed partial class MainWindow : Window
 
     private void SaveSettings()
     {
-        _changedAt = null;
         _saveFailed = !_settings.TrySave(_settingsPath);
+        // Another program can lock the file for a moment, so a failed save is tried again.
+        _changedAt = _saveFailed ? Stopwatch.GetTimestamp() : null;
     }
 
     private void ShowCapture(bool receivesTelemetry)

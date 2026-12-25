@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace AMS2DualSenseFeedback.Settings;
@@ -47,16 +48,27 @@ internal sealed record AppSettings
     private static T Known<T>(T value, T fallback) where T : struct, Enum
         => Enum.IsDefined(value) ? value : fallback;
 
-    // Missing or unreadable settings fall back to the defaults.
+    // Missing or unreadable settings fall back to their defaults.
     public static AppSettings Load(string path)
     {
         try
         {
-            return (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new AppSettings()).Sanitize();
+            return JsonNode.Parse(File.ReadAllText(path)) is JsonObject saved ? Read(saved).Sanitize() : new AppSettings();
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        // An ArgumentException is a setting that is in the file twice.
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
         {
             return new AppSettings();
+        }
+    }
+
+    // Leaves out the settings it can't read, such as an unknown word.
+    private static AppSettings Read(JsonObject saved)
+    {
+        while (true)
+        {
+            try { return saved.Deserialize<AppSettings>()!; }
+            catch (JsonException exception) when (exception.Path is ['$', '.', .. string name] && saved.Remove(name)) { }
         }
     }
 

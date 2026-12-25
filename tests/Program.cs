@@ -188,6 +188,11 @@ Check("The throttle warning lasts while TC cuts the throttle, but not through a 
         car.TcCut = tc ? 0.3f : 0f;
         car.Run(0.05, slip: 0.35f, throttle: tc ? 0.8f : 0.5f);
         Assert(car.Engine.Slip is { } slip && slip.Active == tc, tc ? "TC ended it" : "a lift didn't end it");
+        if (!tc) continue;
+        // The flag can end before the throttle is back.
+        car.TcFlag = false;
+        car.Run(0.008, slip: 0.34f);
+        Assert(car.Engine.Slip is { Active: true }, "the end of TC ended it");
     }
 });
 
@@ -541,10 +546,11 @@ Check("A capture is a complete .csv.gz with matching columns", () =>
     try
     {
         var capture = new TelemetryCapture(path);
-        for (uint row = 0; row < 3; row++)
+        // The app missed the updates 4 and 6.
+        foreach (uint sequence in new uint[] { 0, 2, 8 })
             capture.TryWrite(new TelemetrySnapshot
             {
-                ObservedTimestamp = Stopwatch.GetTimestamp(), Sequence = row * 2, Rpm = 6500.5f,
+                ObservedTimestamp = Stopwatch.GetTimestamp(), Sequence = sequence, Rpm = 6500.5f,
                 Session = Names("Car \"R\", Evo")
             }, DrivingState.Driving, new ControllerInput(-32767, 0, 255, 51), 10, 20, FeedbackFrame.Off, null, null, null, null, new AppSettings());
         capture.Finish();
@@ -557,6 +563,7 @@ Check("A capture is a complete .csv.gz with matching columns", () =>
         string[] parts = lines[3].Split(',');
         Assert(parts.Length == header.Length + 1, $"{parts.Length} values for {header.Length} columns");
         Assert(parts[Array.IndexOf(header, "rpm")] == "6500.5", "rpm");
+        Assert(lines[2].EndsWith(",0") && lines[3].EndsWith(",2"), "missed updates");
         Assert(lines[3].Contains(",-1.00000,0.00000,1.00000,0.20000,10,20,"), "controller input");
         Assert(lines[3].Contains("\"Car \"\"R\"\", Evo\""), "car name isn't quoted");
     }
@@ -572,6 +579,9 @@ Check("Broken or out-of-range settings files are handled", () =>
         Assert(saved.TrySave(path) && AppSettings.Load(path) == saved, "didn't survive a restart");
         File.WriteAllText(path, """{ "BrakeResistanceCurve": 99, "VibrationPercent": 900 }""");
         Assert(AppSettings.Load(path) == new AppSettings { VibrationPercent = 200 }, "out-of-range values");
+        // The app shows Wall as Constant.
+        File.WriteAllText(path, """{ "ThrottleFeedbackType": "Constant", "ShiftLight": 1, "VibrationPercent": 50 }""");
+        Assert(AppSettings.Load(path) == new AppSettings { VibrationPercent = 50 }, "one unknown word reset the other settings");
         File.WriteAllText(path, "{ \"BrakeRes");
         Assert(AppSettings.Load(path) == new AppSettings(), "broken file");
     }
@@ -613,6 +623,7 @@ sealed class SlipDrive
     public float Rpm { get; set; }
     // How much of the throttle TC takes away.
     public float TcCut { get; set; }
+    public bool TcFlag { get; set; } = true;
     public Wheels<uint> Terrain { get; set; }
     // The level a car starts with before its own is learned.
     public Wheels<float> SuspensionVelocity { get; set; } = new(0.019f, 0.019f, 0.019f, 0.019f);
@@ -646,7 +657,7 @@ sealed class SlipDrive
         {
             ObservedTimestamp = now, Sequence = 2, Session = Session, SessionState = SessionState,
             GameState = Ams2GameState.Playing, SpeedMetersPerSecond = Speed, Gear = Gear, Throttle = throttle - TcCut, UnfilteredThrottle = throttle, Brake = brake,
-            CarFlags = TcCut > 0 ? 1u << 6 : 0, Rpm = Rpm, MaxRpm = 8000, Terrain = Terrain, SuspensionVelocity = SuspensionVelocity,
+            CarFlags = TcCut > 0 && TcFlag ? 1u << 6 : 0, Rpm = Rpm, MaxRpm = 8000, Terrain = Terrain, SuspensionVelocity = SuspensionVelocity,
             AntiLockSetting = -1, TyreFlags = new(7, 7, 7, 7),
             LocalVelocity = new(Speed * MathF.Sin(angle), 0, -Speed * MathF.Cos(angle)), LocalAcceleration = new(0, 0, -3),
             TyreRps = new(-Speed / 0.34f, -Speed / 0.34f, -Speed * (1 + slip) / 0.354f, -Speed * (1 + slip) / 0.354f)

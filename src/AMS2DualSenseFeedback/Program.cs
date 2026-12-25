@@ -14,8 +14,8 @@ internal static class Program
     [STAThread]
     private static int Main()
     {
-        using var singleInstance = new Mutex(true, @"Local\AMS2DualSenseFeedback.SingleInstance", out bool isFirst);
-        if (!isFirst)
+        using Mutex? singleInstance = ClaimSingleInstance();
+        if (singleInstance is null)
         {
             MessageBox.Show("AMS2 DualSense is already running.", "AMS2 DualSense");
             return 1;
@@ -45,6 +45,22 @@ internal static class Program
             app.Run(window);
         }
         return 0;
+    }
+
+    // Null when the app already runs.
+    private static Mutex? ClaimSingleInstance()
+    {
+        try
+        {
+            var mutex = new Mutex(true, @"Local\AMS2DualSenseFeedback.SingleInstance", out bool isFirst);
+            if (isFirst) return mutex;
+            mutex.Dispose();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // It runs as administrator, and this copy doesn't.
+        }
+        return null;
     }
 
     internal static ResourceDictionary LoadTheme()

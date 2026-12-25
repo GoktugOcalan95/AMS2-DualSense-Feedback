@@ -16,7 +16,8 @@ namespace AMS2DualSenseFeedback.Diagnostics;
 internal readonly record struct ControllerInput(short StickX, short StickY, byte LeftTrigger, byte RightTrigger);
 
 // Streams one row per telemetry update to a .csv.gz on its own thread. A full
-// queue drops rows (counted in capture_dropped) rather than delay feedback.
+// queue drops rows rather than delay feedback. capture_dropped counts those and the
+// updates the app was too late to read.
 internal sealed class TelemetryCapture
 {
     private const int RowsPerFlush = 500;
@@ -111,6 +112,7 @@ internal sealed class TelemetryCapture
     private readonly Thread _writerThread;
     private readonly long _startedAt = Stopwatch.GetTimestamp();
     private long _previousAt;
+    private uint _previousSequence;
     private long _recordedTicks;
     private long _rows;
     private long _dropped;
@@ -144,6 +146,10 @@ internal sealed class TelemetryCapture
         if (at < _startedAt || _pending.Reader.Completion.IsCompleted)
             return;
         double delta = _previousAt == 0 ? 0 : (at - _previousAt) * 1000d / Stopwatch.Frequency;
+        // The game adds 2 for every update. It starts again after a restart, which takes longer.
+        if (_previousAt != 0 && delta < 1000 && telemetry.Sequence > _previousSequence)
+            _dropped += (telemetry.Sequence - _previousSequence) / 2 - 1;
+        _previousSequence = telemetry.Sequence;
         if (delta < 1000)
             Interlocked.Add(ref _recordedTicks, _previousAt == 0 ? 0 : at - _previousAt);
         _previousAt = at;
