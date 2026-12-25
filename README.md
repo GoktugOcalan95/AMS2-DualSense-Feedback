@@ -33,8 +33,8 @@
 | Pedal | Warns you when |
 | --- | --- |
 | **Throttle** | The driven tyres slide past their grip limit |
-| **Brake, with ABS** | ABS feedback is active during cornering; straightline braking is silent |
-| **Brake, without ABS** | A wheel starts to lock |
+| **Brake, with ABS** | Driven tyres run out of grip while cornering with ABS active |
+| **Brake, without ABS** | Wheels lock up |
 
 The app learns the grip limit for each car while you drive: a rough value in a few corners, a more precise one after a lap or two.
 
