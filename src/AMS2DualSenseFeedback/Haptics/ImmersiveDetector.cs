@@ -47,7 +47,6 @@ internal sealed class ImmersiveDetector
     // While shifting, the gear briefly shows neutral and several wrong gears.
     private const double GearSettled = 0.1, NeutralSettled = 0.5;
 
-    private const uint PavedRunOff = 46;
     // Digging in shakes far less up to the low speed, where this size plays at 20%.
     private const float DiggingLow = 0.08f, DiggingLowSpeed = 20 / 3.6f, DiggingFullSpeed = 60 / 3.6f;
 
@@ -200,21 +199,25 @@ internal sealed class ImmersiveDetector
         return false;
     }
 
-    // mTerrain: rumble strips and kerbs, then grass, gravel, sand, dirt and run-off areas.
+    // mTerrain: rumble strips and kerbs, then grass, gravel, sand and dirt.
     private static Surface SurfaceOf(uint terrain) => terrain switch
     {
         10 or 11 or 25 or 40 or 41 => Surface.Kerb,
-        (>= 6 and <= 9) or (>= 15 and <= 18) or 22 or 24 or 27 or 28 or 42 or 43 or PavedRunOff => Surface.OffTrack,
-        _ => Surface.Road
+        (>= 6 and <= 9) or (>= 15 and <= 18) or 22 or 24 or 27 or 28 or 42 or 43 => Surface.OffTrack,
+        _ => IsFirm(terrain) ? Surface.OffTrack : Surface.Road
     };
 
-    // At least two wheels, and not on paved run-off.
+    // Off the track but firm: grasscrete and astroturf. Run-off road (46) and painted concrete (48,
+    // 49) are as smooth as the track, so they count as road.
+    private static bool IsFirm(uint terrain) => terrain is 26 or 32;
+
+    // At least two wheels where they can dig in.
     private static bool OnLooseGround(Wheels<uint> terrain)
     {
         ReadOnlySpan<uint> wheels = [terrain.FrontLeft, terrain.FrontRight, terrain.RearLeft, terrain.RearRight];
         int loose = 0;
         foreach (uint wheel in wheels)
-            if (wheel != PavedRunOff && SurfaceOf(wheel) == Surface.OffTrack) loose++;
+            if (!IsFirm(wheel) && SurfaceOf(wheel) == Surface.OffTrack) loose++;
         return loose >= 2;
     }
 

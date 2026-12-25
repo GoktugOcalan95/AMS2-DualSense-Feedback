@@ -11,7 +11,7 @@ internal sealed class ImmersiveVibration
 {
     // Below this the engine is off.
     private const float MinRpm = 300f;
-    private const float EngineLevel = 0.04f;
+    private const float EngineLevel = 0.06f;
 
     // The test plays the Focused effects first. An effect with a range grows, and a hit plays
     // twice, at its weakest and its strongest.

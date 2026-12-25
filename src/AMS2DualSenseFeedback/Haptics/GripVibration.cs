@@ -20,7 +20,7 @@ internal sealed class GripVibration
     private const float LargeMin = 0.20f, LargeMax = 1.00f;
     // The small motor feels weaker.
     private const float SmallMin = 0.40f, SmallMax = 1.00f;
-    public const float LimiterLevel = 0.30f;
+    public const float LimiterLevel = 0.40f;
     // Rear slip angle, where 1 is the tyre type's assumed limit. In the recorded drives
     // of 8 cars a lower start also played in corners taken cleanly, and this one still
     // caught every slide of 10 degrees or more.
