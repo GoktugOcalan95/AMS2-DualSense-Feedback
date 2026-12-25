@@ -1,7 +1,5 @@
 # AMS2 DualSense Feedback
 
-DualSense trigger resistance, throttle and brake feedback, vibration and lightbar for Automobilista 2 on Windows.
-
 ## Setup
 
 1. Install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) and connect the DualSense by USB.
@@ -96,5 +94,5 @@ Only in the `Developer` build.
 
 ## License
 
-MIT. Based on [ACC DualSense Feedback](https://github.com/Adudumax/ACC-DualSense-Feedback) by Adudumax.
+MIT. Originally based on [ACC DualSense Feedback](https://github.com/Adudumax/ACC-DualSense-Feedback) by Adudumax.
 Uses Nefarius.ViGEm.Client (MIT, see `licenses/`).
