@@ -4,7 +4,8 @@ namespace AMS2DualSenseFeedback.Haptics;
 
 // Units: speed km/h, velocity m/s, yaw rad/s, LongitudinalG in G. Gear is
 // -1 reverse, 0 neutral, 1+ forward. Wheel speed may be in any unit or sign:
-// every wheel learns its own |v / omega| scale.
+// every wheel learns its own |v / omega| scale. Gas is what the engine gets. Pedal is the
+// same without TC's cuts, so they don't look like the driver lifting.
 internal readonly record struct SlipWallInput(
     float SpeedKmh,
     float VelocityX,
@@ -16,6 +17,7 @@ internal readonly record struct SlipWallInput(
     float OmegaRl,
     float OmegaRr,
     float Gas,
+    float Pedal,
     float Brake,
     int Gear);
 
@@ -58,8 +60,8 @@ internal sealed class KinematicSlipWall
     private const float RearLever = 1.30f;
     // The slip angle says little at walking pace, so below this only wheelspin counts.
     private const float AngleSpeed = 20f; // km/h
-    // Digging in on grass or gravel: the wheels spin on little throttle, with TC cutting it
-    // further, and keep spinning after a small lift.
+    // Digging in on grass or gravel: the wheels spin on little throttle, and keep spinning
+    // after a small lift.
     private const float StuckSpeed = 40f; // km/h
     private const float StuckSlip = 0.30f;
     private const float MinGas = 0.25f, MinGasStuck = 0.10f;
@@ -110,10 +112,10 @@ internal sealed class KinematicSlipWall
     private float _aboveSeconds;
     private double _engagedAt;
     private double _quietSince;
-    private float _peakGas;
+    private float _peakPedal;
     private readonly SlipHistory _slipHistory = new();
     private bool _liftLatched;
-    private float _liftGas;
+    private float _liftPedal;
     private float _liftSlip;
 
     public KinematicSlipWall(SlipPrior prior) => Reset(prior);
@@ -252,7 +254,7 @@ internal sealed class KinematicSlipWall
         }
         CombinedSlip = slip;
 
-        UpdateWall(time, dt, slip, slipEffective, gas, brake, speed, gear, blanked, scalesReady, limit);
+        UpdateWall(time, dt, slip, slipEffective, Clamp01(input.Pedal), brake, speed, gear, blanked, scalesReady, limit);
 
         if (time - _lastFrame >= FrameSeconds)
         {
@@ -264,18 +266,18 @@ internal sealed class KinematicSlipWall
         return Active;
     }
 
-    private void UpdateWall(double time, float dt, float slip, float slipEffective, float gas,
+    private void UpdateWall(double time, float dt, float slip, float slipEffective, float pedal,
         float brake, float speed, int gear, bool blanked, bool scalesReady, float limit)
     {
         float engage = EngageSlip * limit;
         float release = ReleaseSlip * limit;
         bool stuck = speed < StuckSpeed && slipEffective >= StuckSlip;
-        bool driving = scalesReady && gas >= (stuck ? MinGasStuck : MinGas) && brake <= 0.10f;
+        bool driving = scalesReady && pedal >= (stuck ? MinGasStuck : MinGas) && brake <= 0.10f;
         if (_liftLatched)
         {
             // Measure the re-application from the deepest lift, not the first.
-            _liftGas = MathF.Min(_liftGas, gas);
-            if (stuck || slip < engage || gas > _liftGas + LiftRelease || slip > _liftSlip * RegrowFactor)
+            _liftPedal = MathF.Min(_liftPedal, pedal);
+            if (stuck || slip < engage || pedal > _liftPedal + LiftRelease || slip > _liftSlip * RegrowFactor)
                 _liftLatched = false;
         }
 
@@ -289,24 +291,24 @@ internal sealed class KinematicSlipWall
                 Active = true;
                 _engagedAt = time;
                 _quietSince = double.NaN;
-                _peakGas = gas;
+                _peakPedal = pedal;
                 _aboveSeconds = 0f;
             }
         }
         else
         {
             // A deliberate lift ends the wall at once, so it never holds R2
-            // hostage while slip decays. Peak gas, because drivers often
+            // hostage while slip decays. Peak pedal, because drivers often
             // squeeze further after the wall starts.
-            _peakGas = MathF.Max(_peakGas, gas);
-            bool lifted = !stuck && gas < _peakGas - LiftRelease && (slip < _slipHistory.Before(time) || slip < engage);
+            _peakPedal = MathF.Max(_peakPedal, pedal);
+            bool lifted = !stuck && pedal < _peakPedal - LiftRelease && (slip < _slipHistory.Before(time) || slip < engage);
             if (!driving || lifted)
-                Release(lifted, gas, slip);
+                Release(lifted, pedal, slip);
             else if (slip < release)
             {
                 if (double.IsNaN(_quietSince)) _quietSince = time;
                 if (time - _engagedAt >= MinHoldSeconds && time - _quietSince >= GapSeconds)
-                    Release(false, gas, slip);
+                    Release(false, pedal, slip);
             }
             else
                 _quietSince = double.NaN;
@@ -314,7 +316,7 @@ internal sealed class KinematicSlipWall
         _slipHistory.Add(time, slip);
     }
 
-    private void Release(bool lifted, float gas, float slip)
+    private void Release(bool lifted, float pedal, float slip)
     {
         Active = false;
         _quietSince = double.NaN;
@@ -322,7 +324,7 @@ internal sealed class KinematicSlipWall
         // After a lift, wait for slip to settle or the throttle to come back
         // before re-engaging; otherwise a slowly decaying slide pogos.
         _liftLatched = lifted;
-        _liftGas = gas;
+        _liftPedal = pedal;
         _liftSlip = slip;
     }
 

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -176,11 +177,19 @@ internal sealed partial class MainWindow : Window
             AbsLight = LightsRow.IsOn(2)
         };
         if (settings == _settings) return;
-        // The running test was timed for the lights or the mode chosen when it started.
-        PreviewEffect running = _preview.GetActive(Stopwatch.GetTimestamp()).Effect;
-        if ((running == PreviewEffect.Lights && !Lightbar.Chosen(settings).SequenceEqual(Lightbar.Chosen(_settings)))
-            || (running == VibrationTest(_settings) && settings.VibrationMode != _settings.VibrationMode))
-            _preview.Stop();
+        // The running test was timed for the lights or the mode chosen when it started, and
+        // has nothing to play once its effect is off.
+        bool testEnds = _preview.GetActive(Stopwatch.GetTimestamp()).Effect switch
+        {
+            PreviewEffect.None => false,
+            PreviewEffect.ThrottleResistance => settings.ThrottleResistanceCurve == ResistanceCurve.Off,
+            PreviewEffect.ThrottleFeedback => settings.ThrottleFeedbackType == FeedbackType.Off,
+            PreviewEffect.BrakeResistance => settings.BrakeResistanceCurve == ResistanceCurve.Off,
+            PreviewEffect.BrakeFeedback => settings.BrakeFeedbackType == FeedbackType.Off,
+            PreviewEffect.Lights => !Lightbar.Chosen(settings).SequenceEqual(Lightbar.Chosen(_settings)),
+            _ => settings.VibrationMode != _settings.VibrationMode || settings.VibrationPercent == 0
+        };
+        if (testEnds) _preview.Stop();
         _settings = settings;
         _changedAt = Stopwatch.GetTimestamp();
         ShowSettings();
@@ -341,7 +350,7 @@ internal sealed partial class MainWindow : Window
             Directory.CreateDirectory(CapturesDirectory);
             using Process? explorer = Process.Start(new ProcessStartInfo(CapturesDirectory) { UseShellExecute = true });
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Win32Exception)
         {
             _captureError = $"Couldn't open the captures folder: {exception.Message}";
         }
@@ -349,7 +358,12 @@ internal sealed partial class MainWindow : Window
 
     private Brush DotBrush(StatusDot dot) => (Brush)FindResource($"Brush.Status{dot}");
 
-    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => DragMove();
+    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        // DragMove throws if the button is already up again, as after a tap on a touchscreen.
+        if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+    }
+
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 

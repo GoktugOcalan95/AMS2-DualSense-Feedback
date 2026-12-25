@@ -46,7 +46,7 @@ internal sealed unsafe class Ams2SharedMemoryReader(string mapName = "$pcars2$")
         return true;
     }
 
-    // Returns the next complete update, or null when there is nothing new.
+    // Returns the next complete update, or null when there is nothing new or it is broken.
     public TelemetrySnapshot? TryReadNext()
     {
         if (_page == null)
@@ -129,8 +129,18 @@ internal sealed unsafe class Ams2SharedMemoryReader(string mapName = "$pcars2$")
         if (Volatile.Read(ref page->SequenceNumber) != sequence)
             return null;
         _lastSequence = sequence;
-        return snapshot;
+        return IsFinite(snapshot) ? snapshot : null;
     }
+
+    // One broken value would stop the app or spoil what the detectors have learned. A sum
+    // with a broken value in it is broken too.
+    private static bool IsFinite(TelemetrySnapshot t)
+        => float.IsFinite(t.SpeedMetersPerSecond + t.Rpm + t.MaxRpm + t.Throttle + t.UnfilteredThrottle + t.Brake + t.Clutch
+            + t.Steering + t.EngineTorque + t.RainDensity + Sum(t.LocalVelocity) + Sum(t.AngularVelocity)
+            + Sum(t.LocalAcceleration) + Sum(t.TyreRps) + Sum(t.SuspensionVelocity));
+
+    private static float Sum(Vector3 v) => v.X + v.Y + v.Z;
+    private static float Sum(Wheels<float> w) => w.FrontLeft + w.FrontRight + w.RearLeft + w.RearRight;
 
     public void Disconnect()
     {

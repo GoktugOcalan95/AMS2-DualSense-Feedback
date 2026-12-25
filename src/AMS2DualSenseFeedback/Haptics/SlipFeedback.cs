@@ -88,7 +88,8 @@ internal sealed class SlipFeedback
             t.SpeedMetersPerSecond * 3.6f, t.LocalVelocity.X, t.LocalVelocity.Z, t.AngularVelocity.Y,
             t.LocalAcceleration.Z / 9.81f,
             t.TyreRps.FrontLeft, t.TyreRps.FrontRight, t.TyreRps.RearLeft, t.TyreRps.RearRight,
-            t.Throttle, t.Brake, t.Gear), time, ThrottleLimit);
+            // Not the pedal during a shift, when the power is really off.
+            t.Throttle, t.TractionControlActive ? t.UnfilteredThrottle : t.Throttle, t.Brake, t.Gear), time, ThrottleLimit);
         _reading = new SlipReading(_throttle.Active, _throttle.CombinedSlip, _throttle.SlipScale, _throttle.Drivetrain,
             _throttle.RearSlide);
         _brake.Update(t, time, _throttle.Calibration);

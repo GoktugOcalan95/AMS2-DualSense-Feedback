@@ -67,7 +67,8 @@ internal sealed class DualSenseInputDevice : IDisposable
     public void CancelRead()
     {
         _lifetime.Cancel();
-        if (!_handle.IsInvalid && !_handle.IsClosed) NativeMethods.CancelIoEx(_handle, IntPtr.Zero);
+        try { NativeMethods.CancelIoEx(_handle, IntPtr.Zero); }
+        catch (ObjectDisposedException) { /* Another thread closed the device, which ends the read too. */ }
     }
 
     public void Dispose()

@@ -50,8 +50,16 @@ Check("The reader returns only complete new updates, from the header's offsets",
     Assert(t.Session.CarName == "McLaren 720S GT3" && t.Session.TyreCompound.RearRight == "Slick", "names");
     Assert(reader.TryReadNext() is null, "returned the same update twice");
 
-    view.Write(0, 13u);
+    // One broken value would stop the app or spoil what it learned.
+    view.Write(6872, float.NaN);
     Sequence(104);
+    Assert(reader.TryReadNext() is null, "passed on steering that isn't a number");
+    view.Write(6872, 0.25f);
+    Sequence(106);
+    Assert(reader.TryReadNext() is { Steering: 0.25f }, "didn't recover from a broken update");
+
+    view.Write(0, 13u);
+    Sequence(108);
     Assert(reader.TryReadNext() is null && reader.UnsupportedVersion == 13, "accepted an older layout");
 });
 
@@ -167,6 +175,20 @@ Check("The throttle warning plays while stuck with spinning wheels, also on litt
     car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Immersive }) { Speed = 2f, Terrain = new(8, 8, 8, 8) };
     FeedbackFrame digging = car.Run(0.7, slip: 4f, throttle: 0.5f);
     Assert(Near(digging, 52, 255), $"digging in: {digging}");
+});
+
+Check("The throttle warning lasts while TC cuts the throttle, but not through a lift", () =>
+{
+    // Either way the engine gets 50% instead of 80%, and the slip starts to fall.
+    foreach (bool tc in new[] { true, false })
+    {
+        var car = new SlipDrive(new AppSettings());
+        car.RunUntilWarning(slip: 0.4f);
+        car.Run(0.05, slip: 0.4f);
+        car.TcCut = tc ? 0.3f : 0f;
+        car.Run(0.05, slip: 0.35f, throttle: tc ? 0.8f : 0.5f);
+        Assert(car.Engine.Slip is { } slip && slip.Active == tc, tc ? "TC ended it" : "a lift didn't end it");
+    }
 });
 
 Check("Focused: a slide lasts through a spin, but not through a pause or into reverse", () =>
@@ -589,6 +611,8 @@ sealed class SlipDrive
     public int Gear { get; set; } = 4;
     public float Speed { get; set; } = 40f;
     public float Rpm { get; set; }
+    // How much of the throttle TC takes away.
+    public float TcCut { get; set; }
     public Wheels<uint> Terrain { get; set; }
     // The level a car starts with before its own is learned.
     public Wheels<float> SuspensionVelocity { get; set; } = new(0.019f, 0.019f, 0.019f, 0.019f);
@@ -621,8 +645,8 @@ sealed class SlipDrive
         return Engine.Compute(now, _settings, State, new TelemetrySnapshot
         {
             ObservedTimestamp = now, Sequence = 2, Session = Session, SessionState = SessionState,
-            GameState = Ams2GameState.Playing, SpeedMetersPerSecond = Speed, Gear = Gear, Throttle = throttle, UnfilteredThrottle = throttle, Brake = brake,
-            Rpm = Rpm, MaxRpm = 8000, Terrain = Terrain, SuspensionVelocity = SuspensionVelocity,
+            GameState = Ams2GameState.Playing, SpeedMetersPerSecond = Speed, Gear = Gear, Throttle = throttle - TcCut, UnfilteredThrottle = throttle, Brake = brake,
+            CarFlags = TcCut > 0 ? 1u << 6 : 0, Rpm = Rpm, MaxRpm = 8000, Terrain = Terrain, SuspensionVelocity = SuspensionVelocity,
             AntiLockSetting = -1, TyreFlags = new(7, 7, 7, 7),
             LocalVelocity = new(Speed * MathF.Sin(angle), 0, -Speed * MathF.Cos(angle)), LocalAcceleration = new(0, 0, -3),
             TyreRps = new(-Speed / 0.34f, -Speed / 0.34f, -Speed * (1 + slip) / 0.354f, -Speed * (1 + slip) / 0.354f)

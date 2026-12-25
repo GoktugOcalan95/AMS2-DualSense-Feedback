@@ -94,6 +94,7 @@ internal sealed class FeedbackRuntime : IDisposable
                 processId = current;
                 reader.Disconnect();
                 _latest = null;
+                _unsupportedVersion = -1;
                 _wake.Set();
             }
             _gameRunning = processId != 0;

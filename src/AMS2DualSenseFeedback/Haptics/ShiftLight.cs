@@ -116,7 +116,7 @@ internal sealed class ShiftLight
             return;
 
         int step = (int)(t.Rpm / t.MaxRpm * 100f);
-        if (step < _torque.Length) _torque[step].Add(t.EngineTorque);
+        if (step >= 0 && step < _torque.Length) _torque[step].Add(t.EngineTorque);
         float wheels = Math.Abs(drivetrain == Drivetrain.Front
             ? t.TyreRps.FrontLeft + t.TyreRps.FrontRight
             : t.TyreRps.RearLeft + t.TyreRps.RearRight) / 2f;
