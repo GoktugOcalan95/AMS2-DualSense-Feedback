@@ -10,46 +10,62 @@ DualSense trigger resistance, throttle and brake feedback, vibration and lightba
 4. If you use HidHide, add `AMS2DualSenseFeedback.exe` to its Applications list.
 5. Run `AMS2DualSenseFeedback.exe` from a writable folder, then start AMS 2 and drive.
 
-Changes apply at once and are saved to `AMS2DualSenseFeedback.settings.json` next to the EXE. Hover the `?` beside
-a setting for what it does, and press **Test** to feel it while the game is paused.
+## Throttle and brake
 
-Each pedal has a **resistance curve** (how the force changes as you press) and a **strength**.
+| Setting | What it does |
+| --- | --- |
+| **Resistance curve** | How the resistance builds up as you press |
+| **Resistance strength** | How hard the pedal is to push |
+| **Feedback type** | How the pedal warns you to ease off |
 
-**Feedback** warns you through the pedal when easing off would help. Choose **Pulse** (the pedal taps your
-finger, the default), **Constant** (the pedal pushes back the whole time) or **Off**. It warns when:
+| Resistance curve | Feel |
+| --- | --- |
+| **Off** | No resistance |
+| **Constant** | The same force all the way |
+| **Progressive** (default) | Increases evenly to full travel |
+| **Plateau** | Increases to half travel, then holds |
+| **Peaky** | Increases to half travel, then falls back |
 
-- **Throttle:** the driven tyres slide past their grip limit, with TC on or off. The app learns each car while you drive, and
-  starts over with a new car, tyre type or session.
-- **Brake, without ABS:** a wheel starts to lock.
-- **Brake, with ABS:** ABS works while you steer. Braking in a straight line stays silent.
+| Feedback type | Feel |
+| --- | --- |
+| **Off** | No warning |
+| **Pulse** (default) | Resistance pulses between normal and hard |
+| **Constant** | The pedal pushes back firmly with a stiff buzz |
 
-**Vibration mode** decides what the grips do, and **Vibration strength** how strongly:
+| Pedal | Warns you when |
+| --- | --- |
+| **Throttle** | The driven tyres slide past their grip limit |
+| **Brake, with ABS** | ABS feedback is active during cornering; straightline braking is silent |
+| **Brake, without ABS** | A wheel starts to lock |
 
-- **Immersive** (the default) plays everything in Focused, plus what the car is doing:
-  - **Right grip:** kerbs, and the engine very faintly.
-  - **Left grip:** grass and gravel, a tap for a bump, a fading thump for a hard landing.
-  - **Both grips:** a tap for a gear shift, a hard hit for a collision.
+The app learns the grip limit for each car while you drive: a rough value in a few corners, a more precise one after a lap or two.
 
-  Each grip plays the strongest of its effects, so a warning never cuts these off.
-- **Focused** is silent unless you should react:
-  - **Right grip:** too much throttle.
-  - **Left grip:** too much brake.
-  - **Left grip, pulsing:** understeer.
-  - **Both grips:** oversteer, on or off the throttle.
-  - **Left grip, on the throttle:** you are on the rev limiter, so shift up. Only plays when none of the others do, and never in top gear or below 50 km/h.
+## Vibrations
 
-  All but the last get stronger the further past the limit you are. The first two follow the pedal warnings above, also with pedal feedback off.
-- **Vanilla** plays only AMS 2's own rumble, which the other two ignore.
+**Vibration strength** sets how strong the vibrations are for the chosen **Vibration mode**:
 
-The **lightbar** has three lights you can switch on separately. If several apply at once, the first in this list wins:
+| Vibration mode | What you feel |
+| --- | --- |
+| **Vanilla** | Only AMS 2's own rumble |
+| **Immersive** (default) | Replaces the game's rumble with a more detailed implementation |
+| **Focused** | A stripped down version of Immersive, that focuses on essential feedback vibrations |
 
-- **Shift Up** (blue): comes on at the best moment to shift up. The app learns it for each gear from the
-  engine's torque, leads that moment by 0.1 s and the limiter by about 0.25 s, and starts over with a new car. Until a gear is learned, the light comes on at 97% of max RPM.
-- **ABS Active** (red): ABS works.
-- **TC Active** (yellow): TC cuts power.
+## Lightbar
 
-**Start Telemetry Capture** records to `captures\` as `.csv.gz` until you stop it or close the app. You can start it at any time, and
-one recording can span several sessions: it waits whenever AMS 2 sends nothing.
+The lightbar shows a colour when a chosen event happens. All **Light toggles** are off by default. If you enable several, the highest in this table has priority.
+
+| Light toggle | Colour | On when |
+| --- | --- | --- |
+| **Shift Up** | Blue | Lights up at the optimal moment to shift up |
+| **ABS Active** | Red | Lights up when ABS activates |
+| **TC Active** | Yellow | Lights up when Traction control cuts power |
+
+## Tools
+
+| Button | What it does |
+| --- | --- |
+| **Start Telemetry Capture** | Records to a `.csv.gz` file in `captures\`; you can start it at any time |
+| **Open Captures** | Opens the `captures\` folder |
 
 ## Build
 
