@@ -8,7 +8,8 @@ namespace AMS2DualSenseFeedback.Haptics;
 // of a corner, and only where steering and turning are both steady: the car follows the
 // steering with a delay, so while they change the ratio reads too low or too high.
 // Whole steady pieces are rare in some cars, so until there are enough it makes do with the
-// steady parts of the others. Those come sooner but give a rougher ratio.
+// steady parts of the others. Those come sooner but give a rougher ratio. Before that it
+// uses a default.
 internal sealed class SteeringRatio
 {
     // Clean frames are taken at about 60 Hz, so this is about 0.25 s.
@@ -19,7 +20,10 @@ internal sealed class SteeringRatio
     // as a share of its average.
     private const double MaxChange = 0.3;
 
-    // What the ratio is assumed to be before anything is learned, and how sure that is.
+    // Used until the car's own is learned. On the high side of most cars, so it misses some
+    // understeer rather than warn wrongly.
+    private const float DefaultC1 = 6.5f, DefaultC2 = 0.0005f;
+    // What the fit starts from, and how sure that is.
     private const double C1Prior = 6, C1Spread = 1.5, C2Prior = 0.0005, C2Spread = 0.002;
     // A piece that is this far off in steering counts half.
     private const double TypicalError = 0.008;
@@ -37,16 +41,16 @@ internal sealed class SteeringRatio
     private bool _left;
     private double _pieceStart, _lastFrame;
 
-    public bool Ready => _count >= PiecesToLearn || _parts.Count >= PiecesToLearn;
-    public float C1 { get; private set; }
-    public float C2 { get; private set; }
+    private bool Learned => _count >= PiecesToLearn || _parts.Count >= PiecesToLearn;
+    public float C1 { get; private set; } = DefaultC1;
+    public float C2 { get; private set; } = DefaultC2;
 
     public void Reset()
     {
         _count = _next = 0;
         _parts.Clear();
         _frames.Clear();
-        C1 = C2 = 0f;
+        (C1, C2) = (DefaultC1, DefaultC2);
     }
 
     // Steering and yaw are absolute, speed is in m/s.
@@ -76,7 +80,7 @@ internal sealed class SteeringRatio
                 _count = Math.Min(_count + 1, MaxPieces);
             }
             if (_count >= PiecesToLearn) Fit(_pieces.AsSpan(0, _count));
-            else if (Ready) Fit(CollectionsMarshal.AsSpan(_parts));
+            else if (Learned) Fit(CollectionsMarshal.AsSpan(_parts));
         }
         _frames.Clear();
     }

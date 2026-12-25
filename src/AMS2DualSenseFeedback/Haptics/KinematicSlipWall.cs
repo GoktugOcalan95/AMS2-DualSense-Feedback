@@ -66,6 +66,8 @@ internal sealed class KinematicSlipWall
     private const float MinGas = 0.25f, MinGasStuck = 0.10f;
     private const float RearSlideSpeed = 30f; // km/h
     private const float PriorWeight = 5f;
+    // Single slides differ by a factor of two, so the first few give a worse limit than the prior.
+    private const int SlidesToLearn = 15;
 
     private const int EnvelopeSize = 300;
     private const int EnvelopePrimeSamples = 15;
@@ -380,12 +382,13 @@ internal sealed class KinematicSlipWall
         }
 
         // Track width from the undriven axle, so outer wheels on corner
-        // exit are not read as spin. Sign follows the sim's yaw convention.
+        // exit are not read as spin. Negative with AMS 2's yaw. A positive one means the inner
+        // wheel is faster, as in slides or when a driven front wheel spins, and says nothing.
         if (forward && scalesReady && vf > 12f && MathF.Abs(yaw) > 0.20f && brake < 0.02f)
         {
             int left = Drivetrain == Drivetrain.Front ? 2 : 0;
             float width = (wheelSpeed[left] - wheelSpeed[left + 1]) / yaw;
-            if (MathF.Abs(width) > 1.0f && MathF.Abs(width) < 2.6f)
+            if (width is > -2.6f and < -1.0f)
             {
                 _track[_trackNext] = width;
                 _trackNext = (_trackNext + 1) % TrackSize;
@@ -465,6 +468,7 @@ internal sealed class KinematicSlipWall
         _observationNext = (_observationNext + 1) % ObservationSize;
         _observationCount = Math.Min(_observationCount + 1, ObservationSize);
         _lastObservation = time;
+        if (_observationCount < SlidesToLearn) return;
         float median = Percentile(_observations.AsSpan(0, _observationCount), 0.5f);
         _multiplier = (PriorWeight + _observationCount * median) / (PriorWeight + _observationCount);
     }

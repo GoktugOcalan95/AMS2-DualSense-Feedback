@@ -85,6 +85,20 @@ internal static class SlipWallChecks
             Assert(!learner.Run(0.100, Car(0.09f, 0.09f)), "kerb hops lowered the learned grip limit");
         });
 
+        check("Slip wall: keeps the tyre type's grip limit until 15 slides", () =>
+        {
+            // The wheels break away from 0.04 slip, half the slick prior.
+            var drive = new Drive();
+            for (int slide = 1; slide <= 15; slide++)
+            {
+                Assert(drive.Wall.SlipScale == 0.08f, $"moved to {drive.Wall.SlipScale} after {slide - 1} slides");
+                drive.Run(1.0, Car(0.04f, 0.04f));
+                drive.Run(0.048, Car(0.25f, 0.25f));
+            }
+            // 15 slides at half the prior against its weight of 5: 0.625 of it.
+            Assert(MathF.Abs(drive.Wall.SlipScale - 0.05f) < 0.001f, $"{drive.Wall.SlipScale} after 15 slides, not 0.05");
+        });
+
         check("Slip wall: hysteresis holds, a throttle lift releases at once, stale packets clear it", () =>
         {
             // 54 km/h keeps the grip learner (> 65 km/h) on the 0.08 slick prior.
@@ -214,7 +228,7 @@ internal static class SlipWallChecks
             Assert(lancer.Drivetrain == Drivetrain.All, "one wrong wheel size undid all-wheel drive");
         });
 
-        check("Slip wall: a negative track width is learned, so a clean corner reads no slip", () =>
+        check("Slip wall: the track width is learned, so a clean corner reads no slip", () =>
         {
             // AMS 2's sign: left wheels at v + halfTrack * yaw, halfTrack -0.8 m. Lateral
             // velocity cancels the yaw at the rear axle (1.3 m lever): zero slip angle.
@@ -227,6 +241,11 @@ internal static class SlipWallChecks
             float before = drive.Wall.CombinedSlip;
             drive.Run(0.5, corner);
             Assert(before > 0.2f && drive.Wall.CombinedSlip < 0.05f, $"track width not learned: {before:0.000} -> {drive.Wall.CombinedSlip:0.000}");
+
+            // In a slide, or when a driven front wheel spins, the inner wheel can be the faster one.
+            drive.Run(2.0, corner with { OmegaFl = corner.OmegaFr, OmegaFr = corner.OmegaFl });
+            drive.Step(corner);
+            Assert(drive.Wall.CombinedSlip < 0.05f, $"a faster inner wheel turned the track width around: {drive.Wall.CombinedSlip:0.000}");
         });
     }
 }

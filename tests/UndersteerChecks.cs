@@ -23,7 +23,7 @@ internal static class UndersteerChecks
     // Steering and yaw as the driver sees them: positive is the direction of the turn.
     // RearSlip is how far the rear slides outward, in rad.
     private sealed record Moment(float Speed, float Yaw, float Steering, float RearSlip = 0f, bool Left = true,
-        uint FrontLeftFlags = OnGround, uint Terrain = 0, bool BrakeWarning = false);
+        uint FrontLeftFlags = OnGround, uint Terrain = 0, bool BrakeWarning = false, bool PitLane = false);
 
     private sealed class Drive(SlipPrior prior)
     {
@@ -45,6 +45,7 @@ internal static class UndersteerChecks
                 _detector.Update(new TelemetrySnapshot
                 {
                     ObservedTimestamp = 0, Sequence = 2, Session = new("", "", "", "", default), SpeedMetersPerSecond = m.Speed,
+                    PitMode = m.PitLane ? Ams2PitMode.DrivingOutOfPits : Ams2PitMode.None,
                     Steering = -side * m.Steering, AngularVelocity = new(0, side * m.Yaw, 0),
                     LocalVelocity = new(side * (1.30f * m.Yaw - m.Speed * MathF.Tan(m.RearSlip)), 0, -m.Speed),
                     TyreFlags = new(m.FrontLeftFlags, OnGround, OnGround, OnGround), Terrain = new(m.Terrain, 0, 0, 0)
@@ -116,6 +117,18 @@ internal static class UndersteerChecks
             quick.Learn(Neutral, 40);
             Assert(Math.Abs(quick.Ratio(130 / 3.6f) / 5.9f - 1) < 0.02f, $"after the quick start: {quick.Ratio(130 / 3.6f)}, not 5.9");
 
+            // Leaving the pits at 32 km/h, with far less steering than the car needs elsewhere.
+            // The corners after it are fast ones, which say little against that much steering.
+            var pits = new Drive(SlipPrior.Slick);
+            pits.Warns(0.6, new Moment(9f, 0.42f, 0.196f, PitLane: true));
+            for (int corner = 0; corner < 20; corner++)
+            {
+                float speed = (170 + corner * 4) / 3.6f, yaw = 0.45f * 9.81f / speed;
+                pits.Warns(0.6, new Moment(speed, yaw, Neutral.Steering(speed, yaw)));
+                pits.Warns(0.2, new Moment(speed, 0f, 0f));
+            }
+            Assert(Math.Abs(pits.Ratio(130 / 3.6f) / 5.9f - 1) < 0.05f, $"after leaving the pits: {pits.Ratio(130 / 3.6f)}, not 5.9");
+
             static float Straightening(double t) => 1f - 0.8f * (float)Math.Clamp((t - 0.5) / 0.3, 0, 1);
         });
 
@@ -124,7 +137,11 @@ internal static class UndersteerChecks
             Moment understeer = Cornering(0.6f);
             Assert(Learned().Warns(0.5, understeer), "missed understeer");
             Assert(Learned().Warns(0.5, understeer with { Left = false }), "missed understeer to the right");
-            Assert(!new Drive(SlipPrior.Slick).Learn(Neutral, 5).Warns(0.5, understeer), "warned before the ratio was learned");
+            // Nothing learned yet, in cars that need less and more steering than the default.
+            Assert(new Drive(SlipPrior.Slick).Warns(0.5, Cornering(0.8f)), "missed clear understeer before the ratio was learned");
+            foreach (Model car in new[] { Neutral, FrontHeavy })
+                Assert(!new Drive(SlipPrior.Slick).Warns(0.5, new Moment(Speed, Yaw, car.Steering(Speed, Yaw), RearSlip: 0.07f)),
+                    $"{car}: warned in clean cornering before the ratio was learned");
             Assert(!Learned().Warns(0.5, Cornering(0f)), "warned in clean cornering");
             Assert(!Learned().Warns(0.5, understeer with { RearSlip = 0f }), "warned with the front below its limit");
             Assert(!Learned().Warns(0.5, understeer with { BrakeWarning = true }), "warned during a brake warning");

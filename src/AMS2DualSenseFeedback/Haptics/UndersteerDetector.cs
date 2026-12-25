@@ -4,7 +4,7 @@ namespace AMS2DualSenseFeedback.Haptics;
 
 // Decides when the front tyres are at their limit, so more steering no longer helps. AMS 2
 // gives no slip per tyre: this compares how much the car turns with how much this car
-// normally turns for the same steering, and stays silent until it has learned that.
+// normally turns for the same steering, or a typical car until it has learned that.
 internal sealed class UndersteerDetector
 {
     private const double StaleSeconds = 0.120;
@@ -50,7 +50,7 @@ internal sealed class UndersteerDetector
     public float Excess { get; private set; }
     // From 0, where the warning starts, to 1.
     public float Severity => Math.Clamp((Excess - EngageExcess) / (FullExcess - EngageExcess), 0f, 1f);
-    // What the car's steering was learned to be. 0 until then.
+    // What the car's steering was learned to be, or the default until then.
     public float C1 => _ratio.C1;
     public float C2 => _ratio.C2;
 
@@ -116,7 +116,7 @@ internal sealed class UndersteerDetector
     {
         float forward = -t.LocalVelocity.Z;
         float steering = MathF.Abs(_steering);
-        if (!_ratio.Ready || t.SpeedMetersPerSecond * 3.6f < MinSpeed || forward < MinForward || steering < MinSteering
+        if (t.SpeedMetersPerSecond * 3.6f < MinSpeed || forward < MinForward || steering < MinSteering
             || !FrontOnGround(t)) return null;
 
         // Turning left is positive yaw but negative steering.
@@ -130,13 +130,15 @@ internal sealed class UndersteerDetector
         return (excess / _prior.Alpha, frontAngle / _prior.Alpha);
     }
 
-    // Only calm cornering on a normal surface shows how much steering the car needs.
+    // Only calm cornering on a normal surface shows how much steering the car needs. Tight
+    // turns in the pit lane read far too low, and with that much steering one outweighs the
+    // fast corners of a whole drive.
     private void Learn(TelemetrySnapshot t, double time)
     {
         const uint runoffRoad = 46;
         float speed = MathF.Abs(t.LocalVelocity.Z), yaw = MathF.Abs(t.AngularVelocity.Y);
         float lateral = speed * yaw / G;
-        if (t.SpeedMetersPerSecond * 3.6f < 30f || t.Brake >= 0.03f || lateral is <= 0.18f or >= 0.55f || yaw < 0.05f
+        if (t.PitMode != Ams2PitMode.None || t.SpeedMetersPerSecond * 3.6f < 30f || t.Brake >= 0.03f || lateral is <= 0.18f or >= 0.55f || yaw < 0.05f
             || _steering * t.AngularVelocity.Y >= 0f || MathF.Abs(t.Steering - _steering) >= 0.02f
             || MathF.Abs(MathF.Atan2(t.LocalVelocity.X - RearLever * t.AngularVelocity.Y, speed)) >= 0.025f
             || !FrontOnGround(t) || OffTrack(t)
