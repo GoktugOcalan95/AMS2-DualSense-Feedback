@@ -9,8 +9,8 @@ internal enum PreviewEffect
     ImmersiveVibration, Lights
 }
 
-// A timed test of one effect, started from another thread and played by the
-// output thread. It never starts, and always stops, while the user is driving.
+// Started from another thread and played by the output thread. A test never
+// starts, and always stops, while the user is driving.
 internal sealed class EffectPreview
 {
     private readonly object _lock = new();
@@ -18,7 +18,6 @@ internal sealed class EffectPreview
     private long _startedAt;
     private double _length;
 
-    // The running test, for display.
     public (PreviewEffect Effect, double SecondsLeft, float Progress) GetActive(long now)
     {
         lock (_lock)
@@ -28,7 +27,6 @@ internal sealed class EffectPreview
         }
     }
 
-    // The lights test takes as long as the number of lights needs.
     public void Start(PreviewEffect effect, long now, int lights = 1)
     {
         lock (_lock)
@@ -51,7 +49,7 @@ internal sealed class EffectPreview
         lock (_lock) _effect = PreviewEffect.None;
     }
 
-    // Progress runs from 0 to 1 over the length of the test.
+    // Progress runs from 0 to 1.
     public (PreviewEffect Effect, float Progress) Update(long now, DrivingState driving)
     {
         lock (_lock)

@@ -80,7 +80,6 @@ internal sealed class ShiftLight
     private bool TimeToShift(TelemetrySnapshot t)
     {
         ShiftRpm = null;
-        // There is no higher gear to ask for in top gear.
         if (t.Gear <= 0 || t.GearCount > 0 && t.Gear >= t.GearCount)
             return false;
 
@@ -109,7 +108,7 @@ internal sealed class ShiftLight
             Array.Clear(_climb);
         }
 
-        // Only undisturbed full throttle: no TC, clutch, brake or pit limiter.
+        // Only undisturbed full throttle shows the engine's torque.
         if (t.Gear <= 0 || t.Gear >= _ratio.Length || t.UnfilteredThrottle < 0.98f || t.Throttle < 0.98f
             || t.TractionControlActive || t.Clutch > 0.02f || t.Brake > 0.02f || t.PitMode != Ams2PitMode.None
             || t.SpeedMetersPerSecond < 5.5f || Seconds(t.ObservedTimestamp - _gearSince) < SettleSeconds)

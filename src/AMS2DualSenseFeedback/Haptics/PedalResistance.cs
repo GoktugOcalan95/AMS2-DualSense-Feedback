@@ -3,8 +3,7 @@ using AMS2DualSenseFeedback.Settings;
 
 namespace AMS2DualSenseFeedback.Haptics;
 
-// One force for the whole pedal, updated as it moves. Tuned in hand; both
-// pedals use the same values.
+// One force for the whole pedal, updated as it moves.
 internal static class PedalResistance
 {
     // Out of 255, at a pedal travel of 0 to 1.

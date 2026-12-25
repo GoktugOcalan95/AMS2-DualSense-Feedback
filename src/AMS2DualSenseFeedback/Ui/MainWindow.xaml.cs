@@ -44,7 +44,6 @@ internal sealed partial class MainWindow : Window
         _settingsPath = settingsPath;
         _preview = preview;
         InitializeComponent();
-        // The settings scroll on a screen that is too low for all of them.
         MaxHeight = SystemParameters.WorkArea.Height;
         VersionText.Text = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}";
         Title = $"{Title} {VersionText.Text}";
@@ -236,7 +235,6 @@ internal sealed partial class MainWindow : Window
         ResistanceStrength strength)
     {
         PedalForces? forces = curve == ResistanceCurve.Off ? null : new(Force(0), Force(0.5f), Force(1));
-        // The strength does nothing without a curve.
         string selected = "Currently selected: " + CurveNames[(int)curve] + (curve == ResistanceCurve.Off ? "" : $" - {strength}");
         curveRow.ShowHelp(
             $"How {pedal}’s resistance changes as you press.\n\n{selected}\n\n" +

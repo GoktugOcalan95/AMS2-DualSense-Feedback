@@ -12,7 +12,6 @@ internal enum BrakeSlipMode
 }
 
 // Decides when easing off the brake would make the car faster or easier to turn.
-// The thresholds were chosen by replaying eight recorded cars.
 internal sealed class BrakeSlipDetector
 {
     private const double StaleSeconds = 0.120;
@@ -64,7 +63,6 @@ internal sealed class BrakeSlipDetector
     public float FrontSlip { get; private set; }
     public float RearSlip { get; private set; }
 
-    // For a new car or session.
     public void Reset()
     {
         _absSeen = false;
@@ -75,7 +73,6 @@ internal sealed class BrakeSlipDetector
     public bool ActiveAt(double time)
         => Active && time >= _lastTime && time - _lastTime <= StaleSeconds;
 
-    // Call once per new telemetry update.
     public void Update(TelemetrySnapshot t, double time, in WheelCalibration wheels)
     {
         // -1 means the game doesn't say, for example with ABS from the driving
@@ -212,7 +209,7 @@ internal sealed class BrakeSlipDetector
         return (kerb ? 0.35f * high + 0.65f * low : high, rear);
     }
 
-    // How much slower the wheel turns than the ground passes. A wheel in the air counts as rolling.
+    // A wheel in the air counts as rolling.
     private static float Slip(float ground, float rps, float scale, uint flags)
     {
         const uint onGround = 1 << 2;

@@ -31,7 +31,6 @@ internal sealed class VirtualXboxBridge : IDisposable
     public byte SmallMotor => (byte)Volatile.Read(ref _smallMotor);
     public byte LeftTrigger => (byte)Volatile.Read(ref _leftTrigger);
     public byte RightTrigger => (byte)Volatile.Read(ref _rightTrigger);
-    // The left stick, for captures.
     public short StickX => (short)Volatile.Read(ref _stickX);
     public short StickY => (short)Volatile.Read(ref _stickY);
     public DualSenseDeviceInfo DeviceInfo => _physical.Info;

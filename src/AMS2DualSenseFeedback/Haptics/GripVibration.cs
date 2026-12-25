@@ -4,14 +4,10 @@ namespace AMS2DualSenseFeedback.Haptics;
 
 internal enum GripEffect { Throttle, Brake, Understeer, Slide, Limiter }
 
-// The Focused mode, and the warnings of the Immersive one: which motor runs says what is wrong, its strength how much.
-// Too much throttle is the small motor, in the right grip next to R2. Too much
-// brake is the large one, in the left grip next to L2, understeer pulses it, and a rear
-// slide is both. Staying on the rev limiter is the large one too, which is clear without a
-// feel of its own because it only plays on the throttle. All sizes run from 0, where an
-// effect starts, to 1. Chosen by hand in the effect tester, where a small motor on its own
-// couldn't be felt pulsing faster than twice a second, and changes in it couldn't be felt
-// at all while the large one ran.
+// Which motor runs says what is wrong, its strength how much. Too much throttle is the small
+// motor, in the right grip next to R2. Too much brake is the large one, in the left grip next to
+// L2, understeer pulses it, and a rear slide is both. Sizes run from 0, where an effect starts, to 1.
+// The small motor can't be felt pulsing faster than twice a second, or changing while the large one runs.
 internal sealed class GripVibration
 {
     // Understeer pulses rather than the brake, because its warnings last long enough for a
@@ -21,15 +17,12 @@ internal sealed class GripVibration
     // The small motor feels weaker.
     private const float SmallMin = 0.40f, SmallMax = 1.00f;
     public const float LimiterLevel = 0.40f;
-    // Rear slip angle, where 1 is the tyre type's assumed limit. In the recorded drives
-    // of 8 cars a lower start also played in corners taken cleanly, and this one still
-    // caught every slide of 10 degrees or more.
+    // Rear slip angle, where 1 is the tyre type's assumed limit. A lower start also plays in
+    // corners taken cleanly.
     private const float SlideStart = 1.47f, SlideFull = 2.13f;
     // Below the start, so a slide that hovers around it doesn't flicker.
     private const float SlideEnd = 1.28f;
 
-    // The test plays each effect in turn, growing from its weakest to its strongest
-    // if it has a range.
     private const double TestEffectSeconds = 2, TestPauseSeconds = 0.4;
     public const double TestSeconds = 5 * TestEffectSeconds + 4 * TestPauseSeconds;
 

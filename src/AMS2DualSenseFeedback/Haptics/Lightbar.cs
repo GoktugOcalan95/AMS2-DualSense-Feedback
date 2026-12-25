@@ -25,7 +25,6 @@ internal sealed class Lightbar
         _ => Abs
     };
 
-    // The lights that are switched on.
     public static LightKind[] Chosen(AppSettings settings) =>
     [
         .. settings.ShiftLight ? [LightKind.ShiftUp] : Array.Empty<LightKind>(),
@@ -33,7 +32,6 @@ internal sealed class Lightbar
         .. settings.AbsLight ? [LightKind.Abs] : Array.Empty<LightKind>()
     ];
 
-    // The test shows each chosen light in turn. Progress runs from 0 to 1.
     public static LightKind? InTest(AppSettings settings, float progress)
     {
         LightKind[] chosen = Chosen(settings);

@@ -48,7 +48,6 @@ internal sealed record AppSettings
     private static T Known<T>(T value, T fallback) where T : struct, Enum
         => Enum.IsDefined(value) ? value : fallback;
 
-    // Missing or unreadable settings fall back to their defaults.
     public static AppSettings Load(string path)
     {
         try

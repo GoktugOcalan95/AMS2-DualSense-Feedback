@@ -11,8 +11,6 @@ namespace AMS2DualSenseFeedback.Ui;
 // The resistance of a pedal at three points of its travel, straight in between.
 internal readonly record struct PedalForces(byte Released, byte Halfway, byte Pressed);
 
-// One setting: name with its explanation, a slider with its value, a set of choices
-// or a few on/off buttons, and usually a Test button.
 internal sealed partial class SettingRow : UserControl
 {
     private const double SliderWidth = 232;
@@ -78,7 +76,6 @@ internal sealed partial class SettingRow : UserControl
         }
     }
 
-    // On/off buttons, each with a dot in its colour while it is on.
     public void ConfigureToggles((string Label, Color Color, bool On)[] toggles)
     {
         Slider.Visibility = ValueText.Visibility = Visibility.Collapsed;

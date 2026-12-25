@@ -46,7 +46,7 @@ internal sealed unsafe class Ams2SharedMemoryReader(string mapName = "$pcars2$")
         return true;
     }
 
-    // Returns the next complete update, or null when there is nothing new or it is broken.
+    // Null when there is nothing new or the update is broken.
     public TelemetrySnapshot? TryReadNext()
     {
         if (_page == null)

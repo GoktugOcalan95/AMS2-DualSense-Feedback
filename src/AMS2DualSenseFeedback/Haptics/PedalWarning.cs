@@ -4,8 +4,7 @@ using AMS2DualSenseFeedback.Settings;
 
 namespace AMS2DualSenseFeedback.Haptics;
 
-// What a warning feels like in the trigger, the same on both pedals. One instance
-// per pedal.
+// What a warning feels like in the trigger. One instance per pedal.
 internal sealed class PedalWarning
 {
     private const double CycleSeconds = 0.100, TapSeconds = 0.050;

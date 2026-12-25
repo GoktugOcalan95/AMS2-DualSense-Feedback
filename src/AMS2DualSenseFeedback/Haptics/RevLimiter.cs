@@ -5,8 +5,8 @@ namespace AMS2DualSenseFeedback.Haptics;
 // Decides when the engine is held on its limiter and a higher gear would help.
 internal sealed class RevLimiter
 {
-    // Share of the car's maximum RPM. On the limiter the RPM bounces, in the recorded
-    // cars down to 98.1%, so a higher end would switch the warning on and off.
+    // Share of the car's maximum RPM. On the limiter the RPM can bounce down to 98.1%,
+    // so a higher end would switch the warning on and off.
     private const float Start = 0.995f, End = 0.98f;
     // Below this a launch with spinning wheels holds the limiter, and shifting up is wrong.
     private const float MinSpeed = 50 / 3.6f;

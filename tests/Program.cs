@@ -233,7 +233,6 @@ Check("Immersive: each moment plays its own effect", () =>
         Assert(Near(frame, left, right), $"{moment}: {frame}");
     }
 
-    // One update, then the effect just after it, and once it is over.
     foreach ((string moment, Wheels<float> suspension, int start, double length) in new[]
     {
         ("small bump", smooth with { RearLeft = 0.133f }, 50, 0.06), ("bump", smooth with { RearLeft = 0.3325f }, 113, 0.06), ("landing", smooth with { FrontLeft = 1.0925f, FrontRight = 1.0925f }, 217, 0.35)
@@ -248,7 +247,6 @@ Check("Immersive: each moment plays its own effect", () =>
         Assert(Near(Coast(car, length), 0, 0), $"{moment} didn't end");
     }
 
-    // A big bump right after a small one.
     SlipDrive bumpy = Car();
     foreach ((float hit, int left) in new[] { (0.133f, 50), (0.3325f, 113) })
     {
@@ -382,7 +380,6 @@ Check("Each resistance curve has its force along the travel", () =>
         for (int step = 0; step < 3; step++)
         {
             byte position = (byte)(step * 127.5);
-            // The other pedal keeps its own setting.
             var settings = new AppSettings { BrakeResistanceCurve = curve, BrakeResistanceStrength = strength };
             FeedbackFrame frame = Engine().Compute(At(1), settings, DrivingState.Driving, null, 0, 0, position, 0);
             Assert(frame.LeftTrigger == new TriggerEffect(0x01, 0, forces[step]) && frame.RightTrigger == new TriggerEffect(0x01, 0, 10),

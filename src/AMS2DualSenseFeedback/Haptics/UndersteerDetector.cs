@@ -5,7 +5,6 @@ namespace AMS2DualSenseFeedback.Haptics;
 // Decides when the front tyres are at their limit, so more steering no longer helps. AMS 2
 // gives no slip per tyre: this compares how much the car turns with how much this car
 // normally turns for the same steering, and stays silent until it has learned that.
-// The thresholds were chosen by replaying eight recorded cars.
 internal sealed class UndersteerDetector
 {
     private const double StaleSeconds = 0.120;
@@ -55,7 +54,6 @@ internal sealed class UndersteerDetector
     public float C1 => _ratio.C1;
     public float C2 => _ratio.C2;
 
-    // For a new car, tyre type or session.
     public void Reset(SlipPrior prior)
     {
         _prior = prior;
@@ -69,7 +67,6 @@ internal sealed class UndersteerDetector
     public bool ActiveAt(double time)
         => Active && time >= _lastTime && time - _lastTime <= StaleSeconds;
 
-    // Call once per new telemetry update.
     public void Update(TelemetrySnapshot t, double time, bool brakeWarning)
     {
         bool gap = !_started || time < _lastTime || time - _lastTime > StaleSeconds;

@@ -10,17 +10,14 @@ internal sealed record BrakeReading(bool Active, BrakeSlipMode Mode, float Front
 
 internal sealed record UndersteerReading(bool Active, float Excess, float C1, float C2);
 
-// Feeds the slip detectors of both pedals and of the steering. The brake uses the wheel
-// sizes the throttle's detector learns.
+// The brake uses the wheel sizes the throttle's detector learns.
 internal sealed class SlipFeedback
 {
     // How much of the learned slip limit starts the throttle warning.
     private const float ThrottleLimit = 1.05f;
-    // Combined slip where the throttle warning is strongest. In the recorded drives no
-    // warning that stayed below this turned into a slide of more than 10 degrees.
+    // Combined slip where the throttle warning is strongest. Only big slides go past it.
     private const float ThrottleFull = 3f;
-    // TC's flag can end just before the game gives the throttle back. In the recorded drives
-    // that took 12 ms at most.
+    // TC's flag can end up to 12 ms before the game gives the throttle back.
     private const double TcRecoverySeconds = 0.020;
     private const uint FormationLap = 4, Race = 5;
 

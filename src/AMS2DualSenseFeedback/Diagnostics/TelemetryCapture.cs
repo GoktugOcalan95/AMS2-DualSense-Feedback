@@ -141,7 +141,6 @@ internal sealed class TelemetryCapture
         in FeedbackFrame output, SlipReading? slip, BrakeReading? brakeSlip, UndersteerReading? understeer,
         float? shiftRpm, AppSettings settings)
     {
-        // Published just before this capture started.
         long at = telemetry.ObservedTimestamp;
         if (at < _startedAt || _pending.Reader.Completion.IsCompleted)
             return;
@@ -162,7 +161,6 @@ internal sealed class TelemetryCapture
     // Returns at once; queued rows are still written.
     public void Stop() => _pending.Writer.TryComplete();
 
-    // Waits until the file is complete.
     public void Finish()
     {
         Stop();
@@ -192,7 +190,6 @@ internal sealed class TelemetryCapture
                     }
                 }
             }
-            // Stopped before the game sent anything.
             if (Rows == 0) File.Delete(_path);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

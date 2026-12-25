@@ -1,8 +1,7 @@
 using AMS2DualSenseFeedback.Haptics;
 using AMS2DualSenseFeedback.Telemetry;
 
-// The understeer detector on its own, in AMS 2's signs: turning left is positive yaw
-// and negative steering, driving forward is -Z.
+// AMS 2's signs: turning left is positive yaw and negative steering, driving forward is -Z.
 internal static class UndersteerChecks
 {
     private const double Frame = 0.004;

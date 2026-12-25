@@ -13,10 +13,9 @@ internal sealed partial class WindowsTimerResolution : IDisposable
 
     private WindowsTimerResolution(uint period)
     {
-        // Windows 11 stops honouring the request while our window is hidden
-        // behind the game, which dropped telemetry and output to the 15.6 ms
-        // default tick (64 Hz) in most captures. Unsupported on older Windows;
-        // the request below still works there.
+        // Windows 11 stops honouring the request while our window is hidden behind
+        // the game, and telemetry and output drop to the 15.6 ms default tick.
+        // Unsupported on older Windows; the request below still works there.
         var state = new PowerThrottlingState
         {
             Version = PowerThrottlingCurrentVersion,

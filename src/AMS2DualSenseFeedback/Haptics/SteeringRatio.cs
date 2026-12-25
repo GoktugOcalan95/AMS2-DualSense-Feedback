@@ -49,7 +49,7 @@ internal sealed class SteeringRatio
         C1 = C2 = 0f;
     }
 
-    // One clean frame of calm cornering. Steering and yaw are absolute, speed is in m/s.
+    // Steering and yaw are absolute, speed is in m/s.
     public void Add(double time, float steering, float yaw, float speed, bool left)
     {
         ClosePiece(time, left);

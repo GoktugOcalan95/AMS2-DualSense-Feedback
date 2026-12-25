@@ -1,7 +1,6 @@
 using AMS2DualSenseFeedback.Haptics;
 using AMS2DualSenseFeedback.Telemetry;
 
-// The brake detector on its own.
 internal static class BrakeSlipChecks
 {
     private const double Frame = 0.004;

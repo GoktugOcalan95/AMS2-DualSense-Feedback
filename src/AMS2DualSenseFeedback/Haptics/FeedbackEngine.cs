@@ -7,8 +7,8 @@ namespace AMS2DualSenseFeedback.Haptics;
 internal sealed class FeedbackEngine(EffectPreview preview)
 {
     private const float VanillaTestLevel = 0.5f;
-    // Pedal travel where the feedback tests start: 60%. The wall pushes the finger back,
-    // so it needs a clear lift to end (45%), or it would switch on and off by itself.
+    // 60% and 45% of the pedal travel. The wall pushes the finger back, so without a gap
+    // this wide the test would switch on and off by itself.
     private const byte PedalTestStart = 153, PedalTestEnd = 115;
 
     private readonly GripVibration _grips = new();

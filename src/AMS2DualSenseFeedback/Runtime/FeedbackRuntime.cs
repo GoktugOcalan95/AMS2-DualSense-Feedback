@@ -172,7 +172,6 @@ internal sealed class FeedbackRuntime : IDisposable
                     captured = snapshot;
                 }
 
-                // Unchanged frames are repeated at 50 Hz.
                 if (device is null || (frame == previous && now - lastWriteAt < Stopwatch.Frequency / 50))
                     continue;
                 if (device.TryWrite(frame))

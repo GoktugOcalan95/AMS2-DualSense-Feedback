@@ -5,16 +5,13 @@ namespace AMS2DualSenseFeedback.Haptics;
 
 internal enum ImmersiveEffect { Kerb, OffTrack, Bump, Landing, Collision, Shift, Engine }
 
-// The Immersive mode: the warnings of the Focused mode, plus what the car is doing. The feel
-// of each effect was chosen by hand in the effect tester.
+// The warnings of the Focused mode, plus what the car is doing.
 internal sealed class ImmersiveVibration
 {
     // Below this the engine is off.
     private const float MinRpm = 300f;
     private const float EngineLevel = 0.06f;
 
-    // The test plays the Focused effects first. An effect with a range grows, and a hit plays
-    // twice, at its weakest and its strongest.
     private const double TestEffectSeconds = 2, TestPauseSeconds = 0.4;
     public const double TestSeconds = GripVibration.TestSeconds + 7 * (TestPauseSeconds + TestEffectSeconds);
 

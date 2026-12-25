@@ -9,8 +9,6 @@ namespace AMS2DualSenseFeedback.Haptics;
 internal readonly record struct ImmersiveSignals(float? Kerb, float? OffTrack, float? Bump, float? Landing,
     float? Collision, bool Shift);
 
-// Finds the moments the Immersive mode plays. All levels were checked on the recorded drives
-// of 8 cars at Monza.
 internal sealed class ImmersiveDetector
 {
     private enum Surface { Road, Kerb, OffTrack }
@@ -26,8 +24,6 @@ internal sealed class ImmersiveDetector
     // A parked car still settles on its suspension.
     private const float ParkedSpeed = 1 / 3.6f;
     private const float RoughStart = 4f, RoughFull = 25f;
-    // On a straight that is about one bump a second in a GT3 car, most of them at the same places
-    // every lap.
     private const float BumpStart = 5f, BumpFull = 20f;
     // How much harder a hit has to be to play right after another one. A bump often starts with a
     // smaller peak.
@@ -65,8 +61,7 @@ internal sealed class ImmersiveDetector
     private double _gearSince;
     private bool _shifting;
 
-    // Called once for every telemetry update. Wheelspin is the size of the throttle warning, or
-    // null without one.
+    // Wheelspin is the size of the throttle warning, or null without one.
     public ImmersiveSignals Update(TelemetrySnapshot t, float? wheelspin)
     {
         double now = t.ObservedTimestamp / (double)Stopwatch.Frequency;
@@ -211,7 +206,6 @@ internal sealed class ImmersiveDetector
     // 49) are as smooth as the track, so they count as road.
     private static bool IsFirm(uint terrain) => terrain is 26 or 32;
 
-    // At least two wheels where they can dig in.
     private static bool OnLooseGround(Wheels<uint> terrain)
     {
         ReadOnlySpan<uint> wheels = [terrain.FrontLeft, terrain.FrontRight, terrain.RearLeft, terrain.RearRight];

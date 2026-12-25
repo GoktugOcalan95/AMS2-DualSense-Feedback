@@ -1,6 +1,5 @@
 using AMS2DualSenseFeedback.Haptics;
 
-// The detector on its own, ported from the ACC mod with it.
 internal static class SlipWallChecks
 {
     private const float Speed = 40f; // m/s
@@ -109,7 +108,7 @@ internal static class SlipWallChecks
             var trough = Lifted();
             Assert(!trough.Run(0.100, Car(0.15f, 0.15f, gas: 0.3f, v: slow)), "wall re-engaged while lifted");
             Assert(trough.Run(0.064, Car(0.15f, 0.15f, gas: 0.7f, v: slow)), "re-applied throttle into the slide did not re-arm");
-            // A lift that does not stop the slide: once S grows 20% past the
+            // A lift that does not stop the slide: once the slide outgrows the
             // release point, the wall returns without more throttle.
             var regrow = Lifted();
             Assert(!regrow.Run(0.048, Car(0.15f, 0.15f, gas: 0.6f, v: slow)), "wall returned before the slide grew");
@@ -203,7 +202,7 @@ internal static class SlipWallChecks
             Assert(After(front: 0f) == Drivetrain.Rear, "stayed all-wheel drive");
             Assert(After(front: 0.02f) == Drivetrain.All, "a real all-wheel drive car was changed");
 
-            // A Lancer whose rear left wheel size was 6% off for a few seconds after a slow corner.
+            // The rear left wheel size reads 6% off for a moment, as after a slow corner.
             var lancer = new KinematicSlipWall(SlipPrior.Slick);
             double time = 1;
             void Run(double seconds, SlipWallInput input)
@@ -217,7 +216,7 @@ internal static class SlipWallChecks
 
         check("Slip wall: a negative track width is learned, so a clean corner reads no slip", () =>
         {
-            // AMS 2 and ACC sign: left wheels at v + halfTrack * yaw, halfTrack -0.8 m. Lateral
+            // AMS 2's sign: left wheels at v + halfTrack * yaw, halfTrack -0.8 m. Lateral
             // velocity cancels the yaw at the rear axle (1.3 m lever): zero slip angle.
             const float v = 20f, yaw = 0.5f, left = v - 0.8f * yaw, right = v + 0.8f * yaw;
             var corner = new SlipWallInput(v * 3.6f, 1.3f * yaw, v, yaw, 0.3f,

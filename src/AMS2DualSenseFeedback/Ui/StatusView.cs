@@ -7,7 +7,6 @@ internal enum StatusDot { Idle, Good, Problem }
 
 internal sealed record SetupProblem(string Title, string Fix);
 
-// The runtime's state in the words the window shows.
 internal sealed record StatusView(
     string Controller,
     StatusDot ControllerDot,

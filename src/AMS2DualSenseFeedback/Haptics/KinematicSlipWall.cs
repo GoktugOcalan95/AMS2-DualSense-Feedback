@@ -34,12 +34,11 @@ internal enum Drivetrain
 }
 
 // Decides when the driven tyres are past their grip limit, from wheel speeds
-// and body motion only, so it works with TC on or off. Ported from the ACC mod,
-// where it was tuned and tested; only the starting prior is new here.
+// and body motion only, so it works with TC on or off.
 internal sealed class KinematicSlipWall
 {
-    // Calibration runs at the ~60 Hz rate the offline replay was validated at,
-    // so sample-count windows mean the same thing at any packet rate.
+    // Calibration runs at ~60 Hz, so sample-count windows mean the same thing at
+    // any packet rate.
     private const double FrameSeconds = 0.015;
     private const double StaleSeconds = 0.120;
     public const float EngageSlip = 1.35f;
@@ -128,9 +127,8 @@ internal sealed class KinematicSlipWall
     // Combined slip S (1 = at the limit) and the learned slip limit.
     public float CombinedSlip { get; private set; }
     // The rear slip angle alone (1 = at the tyre type's assumed limit), also off the
-    // throttle. Not the learned limit: that follows wheelspin, which moved the start of a
-    // slide between 5 and 9 degrees within a lap, and says nothing about the rear tyres
-    // of a front-wheel drive car.
+    // throttle. Not the learned limit: that follows wheelspin, so it moves within a lap and
+    // says nothing about the rear tyres of a front-wheel drive car.
     public float RearSlide { get; private set; }
     public float SlipScale => Math.Clamp(_multiplier * _prior.Kappa, 0.04f, 0.30f);
 
@@ -145,7 +143,6 @@ internal sealed class KinematicSlipWall
         }
     }
 
-    // Forgets everything learned.
     public void Reset(SlipPrior prior)
     {
         _prior = prior;
@@ -169,7 +166,7 @@ internal sealed class KinematicSlipWall
     public bool ActiveAt(double time)
         => Active && time >= _lastTime && time - _lastTime <= StaleSeconds;
 
-    // Call once per new physics packet. limit scales engage/release (1 = default).
+    // limit scales engage/release (1 = default).
     public bool Update(in SlipWallInput input, double time, float limit = 1f)
     {
         bool gap = !_started || time < _lastTime || time - _lastTime > StaleSeconds;
@@ -339,7 +336,7 @@ internal sealed class KinematicSlipWall
     {
         bool forward = gear >= 1;
 
-        // 1a: wheel scale. Zero-torque frames (shift-cut neutral, lift,
+        // Wheel scale. Zero-torque frames (shift-cut neutral, lift,
         // steady cruise) give exact zero slip; before three of them arrive the
         // upper envelope of v/omega converges, since drive torque only lowers it.
         if (gear >= 0 && vf > 8f && MathF.Abs(yaw) < 0.05f && brake < 0.02f)
@@ -382,7 +379,7 @@ internal sealed class KinematicSlipWall
             }
         }
 
-        // 1b: track width from the undriven axle, so outer wheels on corner
+        // Track width from the undriven axle, so outer wheels on corner
         // exit are not read as spin. Sign follows the sim's yaw convention.
         if (forward && scalesReady && vf > 12f && MathF.Abs(yaw) > 0.20f && brake < 0.02f)
         {
@@ -398,7 +395,7 @@ internal sealed class KinematicSlipWall
             }
         }
 
-        // 1d: drivetrain from which axle slips under straight acceleration.
+        // Drivetrain from which axle slips under straight acceleration.
         // Always open to correction: wheel sizes learned at pit speed can be 1% off, enough to
         // make an undriven axle look driven in the first corner, and after a launch with
         // wheelspin they can be off by more, which even mistakes rear for front-wheel drive.
@@ -420,7 +417,6 @@ internal sealed class KinematicSlipWall
                     _zeroTorqueSamples[2] >= 3 && _zeroTorqueSamples[3] >= 3;
                 if (Drivetrain != Drivetrain.Unknown)
                 {
-                    // Only a clear case counts: one axle slips a lot, the other not at all.
                     if (rear > 0.030f && front < 0.005f) Drivetrain = Drivetrain.Rear;
                     else if (front > 0.030f && rear < 0.005f) Drivetrain = Drivetrain.Front;
                 }
@@ -440,7 +436,7 @@ internal sealed class KinematicSlipWall
         _historyNext = (index + 1) % HistorySize;
         _historyCount = Math.Min(_historyCount + 1, HistorySize);
 
-        // Stage 3: once past peak grip, spare torque spins the wheel up faster
+        // Once past peak grip, spare torque spins the wheel up faster
         // than the car accelerates. The slip ~31 ms before that spike is this
         // tyre's limit, with or without TC.
         // A free-spinning kerb wheel spikes wheel acceleration without any
