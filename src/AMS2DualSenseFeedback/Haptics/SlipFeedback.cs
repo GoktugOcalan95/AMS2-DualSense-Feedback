@@ -27,6 +27,7 @@ internal sealed class SlipFeedback
     private TelemetrySnapshot? _previous;
     private (SessionInfo, uint)? _learnedIn;
     private double _tcUntil = double.NegativeInfinity;
+    private bool _dirtTyres;
     private SlipReading? _reading;
 
     // Null until a car has been driven.
@@ -78,6 +79,7 @@ internal sealed class SlipFeedback
             {
                 _learnedIn = current;
                 SlipPrior prior = SlipPrior.For(t.Session, t.RainDensity);
+                _dirtTyres = prior == SlipPrior.Dirt;
                 _throttle.Reset(prior);
                 _brake.Reset();
                 _understeer.Reset(prior);
@@ -90,7 +92,9 @@ internal sealed class SlipFeedback
             t.LocalAcceleration.Z / 9.81f,
             t.TyreRps.FrontLeft, t.TyreRps.FrontRight, t.TyreRps.RearLeft, t.TyreRps.RearRight,
             // Not the pedal during a shift, when the power is really off.
-            t.Throttle, time <= _tcUntil ? t.UnfilteredThrottle : t.Throttle, t.Brake, t.Gear), time, ThrottleLimit);
+            t.Throttle, time <= _tcUntil ? t.UnfilteredThrottle : t.Throttle, t.Brake, t.Gear,
+            // Cars on dirt tyres have little else to learn on.
+            MisleadingWheels: t.PitMode != Ams2PitMode.None || (!_dirtTyres && OnLooseGround(t.Terrain))), time, ThrottleLimit);
         _reading = new SlipReading(_throttle.Active, _throttle.CombinedSlip, _throttle.SlipScale, _throttle.Drivetrain,
             _throttle.RearSlide);
         _brake.Update(t, time, _throttle.Calibration);
@@ -98,6 +102,10 @@ internal sealed class SlipFeedback
         _understeer.Update(t, time, _brake.Active);
         Understeer = new UndersteerReading(_understeer.Active, _understeer.Excess, _understeer.C1, _understeer.C2);
     }
+
+    private static bool OnLooseGround(Wheels<uint> terrain)
+        => UndersteerDetector.Loose(terrain.FrontLeft) || UndersteerDetector.Loose(terrain.FrontRight)
+            || UndersteerDetector.Loose(terrain.RearLeft) || UndersteerDetector.Loose(terrain.RearRight);
 
     private static double Seconds(long ticks) => ticks / (double)Stopwatch.Frequency;
 }

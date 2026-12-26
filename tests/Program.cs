@@ -133,7 +133,9 @@ Check("Focused: the rev limiter runs the left grip until the RPM falls, unless a
     {
         ("just below the limiter", 7950f, 3, 1f, 45f, 0), ("on it", 7970f, 3, 1f, 45f, 128), ("bouncing", 7850f, 3, 1f, 45f, 128),
         ("after the bounce", 7830f, 3, 1f, 45f, 0), ("launching", 8000f, 1, 1f, 10f, 0), ("in top gear", 8000f, 6, 1f, 70f, 0),
-        ("in neutral", 8000f, 0, 1f, 45f, 0), ("off the throttle", 8000f, 3, 0.2f, 45f, 0)
+        ("in neutral", 8000f, 0, 1f, 45f, 0), ("off the throttle", 8000f, 3, 0.2f, 45f, 0),
+        // Like the Copa Truck, which has a gear more than the game reports.
+        ("in an unreported gear", 8000f, 7, 1f, 80f, 0), ("below that gear", 8000f, 6, 1f, 70f, 128)
     })
     {
         time += 0.01;

@@ -16,7 +16,7 @@ internal sealed class RevLimiter
 
     // Telemetry is null unless the car is live. Shifting up or lifting needs no check of
     // its own to end the warning, as the RPM falls below the end within 0.1 s.
-    public bool Update(TelemetrySnapshot? telemetry)
+    public bool Update(TelemetrySnapshot? telemetry, bool topGear)
     {
         if (telemetry is not { MaxRpm: > 0 } t)
             return _on = false;
@@ -24,7 +24,6 @@ internal sealed class RevLimiter
         if (_on)
             return _on = rpm >= End;
 
-        bool topGear = t.GearCount > 0 && t.Gear >= t.GearCount;
         return _on = rpm >= Start && t.Gear > 0 && !topGear
             && t.UnfilteredThrottle >= MinThrottle && t.SpeedMetersPerSecond >= MinSpeed;
     }

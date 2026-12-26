@@ -14,6 +14,7 @@ internal sealed class FeedbackEngine(EffectPreview preview)
     private readonly GripVibration _grips = new();
     private readonly ImmersiveVibration _immersive = new();
     private readonly SlipFeedback _slip = new();
+    private readonly TopGear _topGear = new();
     private readonly RevLimiter _limiter = new();
     private readonly ShiftLight _shift = new();
     private readonly Lightbar _lightbar = new();
@@ -50,7 +51,8 @@ internal sealed class FeedbackEngine(EffectPreview preview)
         brake = _brakeWarning.Compute(now, brakeSlip is not null || _brakeTestPressed, settings.BrakeFeedbackType) ?? brake;
 
         TelemetrySnapshot? driven = live ? telemetry : null;
-        bool limiter = _limiter.Update(driven);
+        bool topGear = _topGear.Reached(driven);
+        bool limiter = _limiter.Update(driven, topGear);
         if (!live || settings.VibrationMode == VibrationMode.Vanilla) _grips.EndSlide();
         if (!live || settings.VibrationMode != VibrationMode.Immersive) _immersive.Stop();
         // The grips warn whatever the pedals are set to.
@@ -66,7 +68,7 @@ internal sealed class FeedbackEngine(EffectPreview preview)
         };
         float strength = settings.VibrationPercent / 100f;
 
-        bool timeToShift = _shift.Update(driven, _slip.Reading?.Drivetrain ?? Drivetrain.Unknown);
+        bool timeToShift = _shift.Update(driven, _slip.Reading?.Drivetrain ?? Drivetrain.Unknown, topGear);
         LightColor light = _lightbar.Compute(now, settings, driven, timeToShift);
         if (test == PreviewEffect.Lights && Lightbar.InTest(settings, progress) is { } tested)
             light = Lightbar.Color(tested);

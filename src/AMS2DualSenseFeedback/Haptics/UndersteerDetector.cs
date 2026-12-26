@@ -167,6 +167,6 @@ internal sealed class UndersteerDetector
     private static bool Kerb(uint terrain) => terrain is 10 or 11 or 25 or 40 or 41;
 
     // Grass, gravel, sand and dirt, as numbered in AMS 2's SharedMemory.h.
-    private static bool Loose(uint terrain)
+    public static bool Loose(uint terrain)
         => terrain is (>= 6 and <= 9) or (>= 15 and <= 18) or 22 or 24 or 27 or 28 or 42 or 43;
 }

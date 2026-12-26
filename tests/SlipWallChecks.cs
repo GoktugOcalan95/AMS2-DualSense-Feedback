@@ -1,4 +1,5 @@
 using AMS2DualSenseFeedback.Haptics;
+using AMS2DualSenseFeedback.Telemetry;
 
 internal static class SlipWallChecks
 {
@@ -226,6 +227,33 @@ internal static class SlipWallChecks
             Assert(lancer.Drivetrain == Drivetrain.All, "setup did not find all-wheel drive");
             Run(1, Car(0.08f, 0.02f, front: 0.004f));
             Assert(lancer.Drivetrain == Drivetrain.All, "one wrong wheel size undid all-wheel drive");
+        });
+
+        check("Slip wall: wheels dragged by the brake, a slide or gravel don't change what was learned", () =>
+        {
+            SlipWallInput dragged = Car(-0.1f, -0.1f, front: -0.1f, gas: 0f);
+            foreach ((string moment, double braking, SlipWallInput input) in new[]
+            {
+                ("just after braking", 0.5, dragged), ("sideways", 0, Car(-0.1f, -0.1f, angle: 0.2f, front: -0.1f, gas: 0f)),
+                ("on gravel or in the pit lane", 0, dragged with { MisleadingWheels = true })
+            })
+            {
+                var drive = new Drive();
+                drive.Run(braking, dragged with { Brake = 0.5f });
+                drive.Run(0.25, input);
+                Wheels<float> sizes = drive.Wall.Calibration.Scale;
+                Assert(MathF.Abs(sizes.FrontLeft / 0.343f - 1) < 0.01f && MathF.Abs(sizes.RearLeft / 0.354f - 1) < 0.01f, $"{moment}: {sizes}");
+            }
+
+            // Recorded in the Lancer RS: gravel slows its driven front wheels to the car's speed.
+            var lancer = new KinematicSlipWall(SlipPrior.Slick);
+            double time = 1;
+            void Run(double seconds, SlipWallInput input)
+            { for (double end = time + seconds; time < end;) lancer.Update(input, time += Frame); }
+            Run(1, Car(0, 0, gas: 0.1f));
+            Run(0.5, Car(0.02f, 0.02f, front: 0.012f));
+            Run(1, Car(0.065f, 0.065f, front: 0.002f) with { MisleadingWheels = true });
+            Assert(lancer.Drivetrain == Drivetrain.All, "gravel undid all-wheel drive");
         });
 
         check("Slip wall: the track width is learned, so a clean corner reads no slip", () =>

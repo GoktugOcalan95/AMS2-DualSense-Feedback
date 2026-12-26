@@ -5,7 +5,9 @@ namespace AMS2DualSenseFeedback.Haptics;
 // Units: speed km/h, velocity m/s, yaw rad/s, LongitudinalG in G. Gear is
 // -1 reverse, 0 neutral, 1+ forward. Wheel speed may be in any unit or sign:
 // every wheel learns its own |v / omega| scale. Gas is what the engine gets. Pedal is the
-// same without TC's cuts, so they don't look like the driver lifting.
+// same without TC's cuts, so they don't look like the driver lifting. Misleading wheels say
+// nothing about their size or which are driven: in the pit lane the game makes up their speed, and
+// grass and gravel drag them.
 internal readonly record struct SlipWallInput(
     float SpeedKmh,
     float VelocityX,
@@ -19,7 +21,8 @@ internal readonly record struct SlipWallInput(
     float Gas,
     float Pedal,
     float Brake,
-    int Gear);
+    int Gear,
+    bool MisleadingWheels = false);
 
 // What the wheel speeds mean in m/s: a scale for each wheel, and half the track
 // width with the sign of the sim's yaw. Not ready until every wheel has a scale.
@@ -77,6 +80,11 @@ internal sealed class KinematicSlipWall
     private const int HistorySize = 4;
     private const int RelearnSamples = 20;
 
+    // A locked wheel needs a moment after braking to turn at the car's speed again.
+    private const double AfterBrakeSeconds = 0.3;
+    // Sideways, the wheels turn slower than the car moves.
+    private const float MaxSideways = 0.05f; // rad
+
     private readonly float[] _ema = new float[4];
     private readonly float[] _envelopeScale = new float[4];
     private readonly int[] _zeroTorqueSamples = new int[4];
@@ -108,6 +116,7 @@ internal sealed class KinematicSlipWall
     private readonly float[] _historyAngle = new float[HistorySize];
     private int _historyCount, _historyNext;
     private double _lastFrame;
+    private double _brakedAt;
 
     private bool _started;
     private double _lastTime;
@@ -263,8 +272,9 @@ internal sealed class KinematicSlipWall
         {
             double frameDt = Math.Clamp(time - _lastFrame, FrameSeconds, 0.050);
             _lastFrame = time;
-            CalibrateFrame(time, frameDt, omega, wheelSpeed, kappa, scalesReady, vf, yaw,
-                Finite(input.LongitudinalG), gas, brake, speed, gear, blanked, slipEffective, slipAngle, kerb);
+            CalibrateFrame(time, frameDt, omega, wheelSpeed, kappa, scalesReady, vx, vf, yaw,
+                Finite(input.LongitudinalG), gas, brake, speed, gear, blanked, slipEffective, slipAngle, kerb,
+                input.MisleadingWheels);
         }
         return Active;
     }
@@ -332,16 +342,19 @@ internal sealed class KinematicSlipWall
     }
 
     private void CalibrateFrame(double time, double frameDt, ReadOnlySpan<float> omega,
-        ReadOnlySpan<float> wheelSpeed, ReadOnlySpan<float> kappa, bool scalesReady, float vf,
+        ReadOnlySpan<float> wheelSpeed, ReadOnlySpan<float> kappa, bool scalesReady, float vx, float vf,
         float yaw, float gz, float gas, float brake, float speed, int gear, bool blanked,
-        float slipEffective, float slipAngle, bool kerb)
+        float slipEffective, float slipAngle, bool kerb, bool misleadingWheels)
     {
         bool forward = gear >= 1;
 
         // Wheel scale. Zero-torque frames (shift-cut neutral, lift,
         // steady cruise) give exact zero slip; before three of them arrive the
         // upper envelope of v/omega converges, since drive torque only lowers it.
-        if (gear >= 0 && vf > 8f && MathF.Abs(yaw) < 0.05f && brake < 0.02f)
+        if (brake >= 0.02f) _brakedAt = time;
+        bool sizesShow = !misleadingWheels && time - _brakedAt > AfterBrakeSeconds
+            && MathF.Abs(MathF.Atan2(vx, vf)) < MaxSideways;
+        if (sizesShow && gear >= 0 && vf > 8f && MathF.Abs(yaw) < 0.05f)
         {
             bool zeroTorque = gear == 0 || gas < 0.15f || (MathF.Abs(gz) < 0.05f && vf < 25f);
             // Lifting after a launch can leave the rear wheels spinning for a moment, which must
@@ -399,13 +412,13 @@ internal sealed class KinematicSlipWall
         }
 
         // Drivetrain from which axle slips under straight acceleration.
-        // Always open to correction: wheel sizes learned at pit speed can be 1% off, enough to
+        // Always open to correction: the first wheel sizes can be 1% off, enough to
         // make an undriven axle look driven in the first corner, and after a launch with
         // wheelspin they can be off by more, which even mistakes rear for front-wheel drive.
         // In a straight line both wheels of an axle slip alike. When they don't, one
         // wheel's size is off for the moment, which mustn't change anything.
         bool axlesAgree = MathF.Abs(kappa[0] - kappa[1]) < 0.005f && MathF.Abs(kappa[2] - kappa[3]) < 0.005f;
-        if ((Drivetrain == Drivetrain.Unknown || axlesAgree) && scalesReady && forward && !blanked &&
+        if ((Drivetrain == Drivetrain.Unknown || axlesAgree) && !misleadingWheels && scalesReady && forward && !blanked &&
             vf > 15f && MathF.Abs(yaw) < 0.10f && gas > 0.50f && brake < 0.02f)
         {
             _frontDrive[_driveCount] = 0.5f * (kappa[0] + kappa[1]);
@@ -525,7 +538,7 @@ internal sealed class KinematicSlipWall
         _lastForwardGear = 0;
         _blankUntil = double.NegativeInfinity;
         _historyCount = _historyNext = 0;
-        _lastFrame = double.NegativeInfinity;
+        _lastFrame = _brakedAt = double.NegativeInfinity;
     }
 
     private static float Finite(float value) => float.IsFinite(value) ? value : 0f;

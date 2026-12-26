@@ -53,7 +53,7 @@ internal sealed class ShiftLight
 
     // Telemetry is null unless the car is live. Keeps learning while the light is
     // switched off.
-    public bool Update(TelemetrySnapshot? telemetry, Drivetrain drivetrain)
+    public bool Update(TelemetrySnapshot? telemetry, Drivetrain drivetrain, bool topGear)
     {
         if (telemetry == _previous) return _lit;
         TelemetrySnapshot? previous = _previous;
@@ -74,13 +74,13 @@ internal sealed class ShiftLight
         }
 
         Learn(t, drivetrain);
-        return _lit = TimeToShift(t);
+        return _lit = TimeToShift(t, topGear);
     }
 
-    private bool TimeToShift(TelemetrySnapshot t)
+    private bool TimeToShift(TelemetrySnapshot t, bool topGear)
     {
         ShiftRpm = null;
-        if (t.Gear <= 0 || t.GearCount > 0 && t.Gear >= t.GearCount)
+        if (t.Gear <= 0 || topGear)
             return false;
 
         float? learned = BestPoint(t.Gear);

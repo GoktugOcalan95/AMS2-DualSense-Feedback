@@ -16,9 +16,9 @@ internal sealed class ImmersiveDetector
     // A longer gap in the telemetry is a pause.
     private const double MaxGap = 0.05;
 
-    // Suspension speeds are compared with the car's normal level on tarmac, because stiff cars
+    // Suspension speeds are compared with the car's normal level on tarmac, because some cars
     // move more all the time. The normal level is the running median.
-    private const float NormalAtStart = 0.019f, NormalMin = 0.012f, NormalMax = 0.035f;
+    private const float NormalAtStart = 0.019f, NormalMin = 0.012f, NormalMax = 0.06f;
     private const float NormalChangePerSecond = 0.002f;
     private const float NormalMinSpeed = 20 / 3.6f;
     // A parked car still settles on its suspension.
