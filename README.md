@@ -22,7 +22,7 @@
 | Resistance curve | Feel |
 | --- | --- |
 | **Off** | No resistance |
-| **Constant** | The same force all the way |
+| **Flat** | The same force all the way |
 | **Progressive** (default) | Increases evenly to full travel |
 | **Plateau** | Increases to half travel, then holds |
 | **Peaky** | Increases to half travel, then falls back |

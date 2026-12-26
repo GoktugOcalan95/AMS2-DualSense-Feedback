@@ -19,7 +19,7 @@ internal sealed partial class MainWindow : Window
     private static readonly string CapturesDirectory = Path.Combine(AppContext.BaseDirectory, "captures");
 
     // In the order of the enums, whose own names are kept in the settings file.
-    private static readonly string[] CurveNames = ["Off", "Constant", "Progressive", "Plateau", "Peaky"];
+    private static readonly string[] CurveNames = ["Off", "Flat", "Progressive", "Plateau", "Peaky"];
     private static readonly string[] FeedbackNames = ["Off", "Pulse", "Constant"];
 
     private readonly string _settingsPath;
@@ -241,7 +241,7 @@ internal sealed partial class MainWindow : Window
         string selected = "Currently selected: " + CurveNames[(int)curve] + (curve == ResistanceCurve.Off ? "" : $" - {strength}");
         curveRow.ShowHelp(
             $"How {pedal}’s resistance changes as you press.\n\n{selected}\n\n" +
-            "**Constant:** the same force all the way.\n" +
+            "**Flat:** the same force all the way.\n" +
             "**Progressive:** rises evenly to full travel.\n" +
             "**Plateau:** rises to half travel, then holds.\n" +
             "**Peaky:** rises to half travel, then falls back.", forces);
