@@ -131,7 +131,7 @@ Check("Focused: the rev limiter runs the left grip until the RPM falls, unless a
     // Maximum 8000 rpm, 6 gears. The warning starts at 7960 rpm and ends below 7840.
     foreach ((string moment, float rpm, int gear, float throttle, float speed, int left) in new[]
     {
-        ("just below the limiter", 7950f, 3, 1f, 45f, 0), ("on it", 7970f, 3, 1f, 45f, 102), ("bouncing", 7850f, 3, 1f, 45f, 102),
+        ("just below the limiter", 7950f, 3, 1f, 45f, 0), ("on it", 7970f, 3, 1f, 45f, 128), ("bouncing", 7850f, 3, 1f, 45f, 128),
         ("after the bounce", 7830f, 3, 1f, 45f, 0), ("launching", 8000f, 1, 1f, 10f, 0), ("in top gear", 8000f, 6, 1f, 70f, 0),
         ("in neutral", 8000f, 0, 1f, 45f, 0), ("off the throttle", 8000f, 3, 0.2f, 45f, 0)
     })
@@ -297,7 +297,7 @@ Check("Immersive: each grip plays its strongest effect, and a pause ends them al
     // The kerb is 34% (86), weaker than the throttle warning. Digging into gravel is 80%.
     Assert(warning > 100, $"warning too weak to tell: {warning}");
     foreach ((string moment, uint terrain, float rpm, int left) in new[]
-        { ("kerb", 10u, 0f, 0), ("spinning on gravel", 8u, 0f, 204), ("on the limiter", 0u, 8000f, 102) })
+        { ("kerb", 10u, 0f, 0), ("spinning on gravel", 8u, 0f, 204), ("on the limiter", 0u, 8000f, 128) })
     {
         car.Terrain = new(terrain, terrain, terrain, terrain);
         car.Rpm = rpm;
@@ -359,7 +359,7 @@ Check("A test plays one effect, times out, and yields to driving for good", () =
 
     // Throttle, brake, understeer and slide, each at half its size, then the limiter. Understeer is off again 0.2 s into its pulse.
     preview.Start(PreviewEffect.FocusedVibration, At(5.3));
-    foreach ((double time, int left, int right) in new[] { (6.3, 0, 178), (7.5, 0, 0), (8.7, 153, 0), (11.1, 153, 0), (11.3, 0, 0), (13.5, 153, 178), (14.6, 0, 0), (15.9, 102, 0), (17, 0, 0) })
+    foreach ((double time, int left, int right) in new[] { (6.3, 0, 178), (7.5, 0, 0), (8.7, 153, 0), (11.1, 153, 0), (11.3, 0, 0), (13.5, 153, 178), (14.6, 0, 0), (15.9, 128, 0), (17, 0, 0) })
     {
         FeedbackFrame grips = engine.Compute(At(time), settings, DrivingState.Inactive, null, 0, 0, 0, 0);
         Assert(Math.Abs(grips.LeftActuator - left) <= 1 && Math.Abs(grips.RightActuator - right) <= 1, $"grips at {time} s: {grips}");
