@@ -4,12 +4,14 @@
 
 ## Setup
 
-1. Open the [latest release](https://github.com/GoktugOcalan95/AMS2-DualSense-Feedback/releases/latest), download the `AMS2DualSenseFeedback` `.zip` file under **Assets**, and extract it to a writable folder.
+1. Download [AMS2-DualSense-Feedback.zip](https://github.com/GoktugOcalan95/AMS2-DualSense-Feedback/releases/latest/download/AMS2-DualSense-Feedback.zip) and extract it to a writable folder.
 2. Install [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) and connect the DualSense by USB.
 3. In AMS 2, set **Options → System → Shared Memory** to **Project CARS 2**.
 4. Disable Steam Input for AMS 2, and close DS4Windows if you use it.
 5. If you use HidHide, add `AMS2DualSenseFeedback.exe` to its Applications list.
-6. Run `AMS2DualSenseFeedback.exe` from the extracted folder, then start AMS 2 and drive.
+6. Run `AMS2DualSenseFeedback.exe` from the extracted folder, then start AMS 2 and drive. Windows may warn about an unknown publisher, because the app isn't signed.
+
+The [releases page](https://github.com/GoktugOcalan95/AMS2-DualSense-Feedback/releases) has older versions and the Developer build, which can also record telemetry to help track down a problem.
 
 ## Throttle and brake
 
@@ -53,7 +55,7 @@ The app learns the grip limit for each car while you drive. It starts with a typ
 
 ## Lightbar
 
-The lightbar shows a colour when the chosen event happens.
+The lightbar shows a colour when the chosen event happens. All light toggles are off by default.
 
 | Light toggle | Colour | On when |
 | --- | --- | --- |
@@ -65,7 +67,7 @@ If you enable several lights, the priority is the order of the table.
 
 ## Build
 
-Build and test the code:
+Building requires the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0). Build and test the code:
 
 ```
 dotnet build AMS2DualSenseFeedback.sln
@@ -76,8 +78,8 @@ Publish an app folder you can run on its own, with one of two profiles:
 
 | Profile | Telemetry capture availability | Output folder |
 | --- | --- | --- |
-| **Portable** | No | `dist/AMS2DualSenseFeedback-<version>/` |
-| **Developer** | Yes | `dist/AMS2DualSenseFeedback-<version>-telemetry/` |
+| **Portable** | No | `dist/AMS2-DualSense-Feedback-<version>/` |
+| **Developer** | Yes | `dist/AMS2-DualSense-Feedback-Developer-<version>/` |
 
 ```
 dotnet publish src/AMS2DualSenseFeedback -p:PublishProfile=Portable
