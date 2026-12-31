@@ -11,7 +11,7 @@
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <AssemblyName>AMS2DualSenseFeedback</AssemblyName>
     <RootNamespace>AMS2DualSenseFeedback</RootNamespace>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>AMS2 DualSense Feedback</Product>
     <Description>DualSense feedback for Automobilista 2.</Description>

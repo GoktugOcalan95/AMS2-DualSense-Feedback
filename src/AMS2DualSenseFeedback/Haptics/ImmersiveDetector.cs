@@ -165,11 +165,15 @@ internal sealed class ImmersiveDetector
         double seconds = now - time;
         double since = now - _collisionSince;
         if (seconds < CollisionWindow / 2 || since is > CollisionWindow and < CollisionPause) return null;
+        // The game stops the car at once in its pit box.
+        if (t.PitMode != Ams2PitMode.None) return null;
 
-        // The velocity is relative to the car, so turning alone changes it. The sign of that
-        // turn doesn't matter for a hit this size, so take the smaller change.
+        // The velocity is relative to the car, so it changes when the car turns without its path
+        // turning, as in a spin. In a corner the path turns too, by over 6 G in fast formula cars,
+        // and the velocity stays the same. Only a hit changes it either way, so take the smallest
+        // change. The sign of the turn doesn't matter for a hit this size.
         float turn = t.AngularVelocity.Y * (float)seconds;
-        float g = MathF.Min(Change(turn), Change(-turn)) / (float)seconds / 9.81f;
+        float g = MathF.Min(Change(0f), MathF.Min(Change(turn), Change(-turn))) / (float)seconds / 9.81f;
         if (g < CollisionStartG) return null;
         // A hit is still growing when it is noticed, so it is reported again while it does.
         float size = Size(g, CollisionStartG, CollisionFullG);

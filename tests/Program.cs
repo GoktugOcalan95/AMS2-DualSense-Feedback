@@ -310,9 +310,17 @@ Check("Immersive: each grip plays its strongest effect, and a pause ends them al
             $"{moment}: {frame}, Focused {expected}");
     }
 
+    // Cornering at 6.9 g is no collision, and neither is the game stopping the car in its pit box.
+    car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Immersive }) { Yaw = 1.7f };
+    FeedbackFrame hit = car.Run(0.1, slip: 0, throttle: 0);
+    Assert(Near(hit, 0, 0), $"fast corner: {hit}");
+    car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Immersive }) { Speed = 36, PitMode = Ams2PitMode.DrivingIntoPits };
+    hit = car.Run(0.05, slip: 0, throttle: 0);
+    Assert(Near(hit, 0, 0), $"pit box: {hit}");
+
     // 40 to 36 m/s at once is about 8 g.
     car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Immersive }) { Speed = 36 };
-    FeedbackFrame hit = car.Run(0.05, slip: 0, throttle: 0);
+    hit = car.Run(0.05, slip: 0, throttle: 0);
     Assert(hit.LeftActuator is > 178 and < 205 && hit.RightActuator == hit.LeftActuator, $"collision: {hit}");
     car.State = DrivingState.Inactive;
     car.Run(0.1, slip: 0, throttle: 0);
@@ -624,6 +632,8 @@ sealed class SlipDrive
     public DrivingState State { get; set; } = DrivingState.Driving;
     public int Gear { get; set; } = 4;
     public float Speed { get; set; } = 40f;
+    public float Yaw { get; set; }
+    public Ams2PitMode PitMode { get; set; }
     public float Rpm { get; set; }
     // How much of the throttle TC takes away.
     public float TcCut { get; set; }
@@ -660,10 +670,10 @@ sealed class SlipDrive
         return Engine.Compute(now, _settings, State, new TelemetrySnapshot
         {
             ObservedTimestamp = now, Sequence = 2, Session = Session, SessionState = SessionState,
-            GameState = Ams2GameState.Playing, SpeedMetersPerSecond = Speed, Gear = Gear, Throttle = throttle - TcCut, UnfilteredThrottle = throttle, Brake = brake,
+            GameState = Ams2GameState.Playing, PitMode = PitMode, SpeedMetersPerSecond = Speed, Gear = Gear, Throttle = throttle - TcCut, UnfilteredThrottle = throttle, Brake = brake,
             CarFlags = TcCut > 0 && TcFlag ? 1u << 6 : 0, Rpm = Rpm, MaxRpm = 8000, Terrain = Terrain, SuspensionVelocity = SuspensionVelocity,
             AntiLockSetting = -1, TyreFlags = new(7, 7, 7, 7),
-            LocalVelocity = new(Speed * MathF.Sin(angle), 0, -Speed * MathF.Cos(angle)), LocalAcceleration = new(0, 0, -3),
+            LocalVelocity = new(Speed * MathF.Sin(angle), 0, -Speed * MathF.Cos(angle)), LocalAcceleration = new(0, 0, -3), AngularVelocity = new(0, Yaw, 0),
             TyreRps = new(-Speed / 0.34f, -Speed / 0.34f, -Speed * (1 + slip) / 0.354f, -Speed * (1 + slip) / 0.354f)
         }, 0, 0, 0, 0);
     }
