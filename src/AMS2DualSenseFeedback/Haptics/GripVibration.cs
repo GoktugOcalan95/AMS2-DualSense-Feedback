@@ -13,10 +13,10 @@ internal sealed class GripVibration
     // Understeer pulses rather than the brake, because its warnings last long enough for a
     // second pulse more often.
     private const double UndersteerCycleSeconds = 1 / 3d;
-    private const float LargeMin = 0.20f, LargeMax = 1.00f;
+    private const float LargeMin = 0.25f, LargeMax = 1.00f;
     // The small motor feels weaker.
-    private const float SmallMin = 0.40f, SmallMax = 1.00f;
-    public const float LimiterLevel = 0.50f;
+    private const float SmallMin = 0.50f, SmallMax = 1.00f;
+    public const float LimiterLevel = 0.60f;
     // Rear slip angle, where 1 is the tyre type's assumed limit. A lower start also plays in
     // corners taken cleanly.
     private const float SlideStart = 1.47f, SlideFull = 2.13f;

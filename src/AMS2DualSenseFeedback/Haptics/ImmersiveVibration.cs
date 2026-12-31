@@ -10,7 +10,7 @@ internal sealed class ImmersiveVibration
 {
     // Below this the engine is off.
     private const float MinRpm = 300f;
-    private const float EngineLevel = 0.06f;
+    private const float EngineLevel = 0.10f;
 
     private const double TestEffectSeconds = 2, TestPauseSeconds = 0.4;
     public const double TestSeconds = GripVibration.TestSeconds + 7 * (TestPauseSeconds + TestEffectSeconds);
@@ -80,12 +80,12 @@ internal sealed class ImmersiveVibration
     // Null once a hit is over.
     private static (float Large, float Small)? Level(ImmersiveEffect effect, float size, double age) => effect switch
     {
-        ImmersiveEffect.Kerb => (0f, 0.15f + 0.65f * size),
+        ImmersiveEffect.Kerb => (0f, 0.2f + 0.8f * size),
         ImmersiveEffect.OffTrack => (0.15f + 0.65f * size, 0f),
-        ImmersiveEffect.Bump => age < 0.06 ? (0.15f + 0.35f * size, 0f) : null,
+        ImmersiveEffect.Bump => age < 0.06 ? (0.2f + 0.4f * size, 0f) : null,
         ImmersiveEffect.Landing => age < 0.35 ? ((0.7f + 0.3f * size) * (float)(1 - age / 0.35), 0f) : null,
         ImmersiveEffect.Collision => age < 0.3 ? (0.7f + 0.3f * size, 0.7f + 0.3f * size) : null,
-        ImmersiveEffect.Shift => age < 0.06 ? (0.4f, 0.5f) : null,
+        ImmersiveEffect.Shift => age < 0.06 ? (0.5f, 0.6f) : null,
         _ => null
     };
 
