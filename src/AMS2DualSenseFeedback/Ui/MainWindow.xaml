@@ -79,14 +79,14 @@
             <ui:SettingRow x:Name="ThrottleCurveRow" Margin="0,0,0,19" Hint="How R2’s resistance builds up" Title="Resistance curve" />
             <ui:SettingRow x:Name="ThrottleStrengthRow" Margin="0,0,0,19" HasTest="False" Hint="How hard R2 is to push"
                            Title="Resistance strength" />
-            <ui:SettingRow x:Name="ThrottleFeedbackRow" Margin="0,0,0,18" Hint="R2 warns you to ease off" Title="Feedback type" />
+            <ui:SettingRow x:Name="ThrottleFeedbackRow" Margin="0,0,0,18" Hint="How R2 warns you to ease off" Title="Feedback type" />
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Brake" />
             <ui:SettingRow x:Name="BrakeCurveRow" Margin="0,0,0,19" Hint="How L2’s resistance builds up" Title="Resistance curve" />
             <ui:SettingRow x:Name="BrakeStrengthRow" Margin="0,0,0,19" HasTest="False" Hint="How hard L2 is to push"
                            Title="Resistance strength" />
-            <ui:SettingRow x:Name="BrakeFeedbackRow" Margin="0,0,0,18" Hint="L2 warns you to ease off" Title="Feedback type" />
+            <ui:SettingRow x:Name="BrakeFeedbackRow" Margin="0,0,0,18" Hint="How L2 warns you to ease off" Title="Feedback type" />
 
             <Border Style="{StaticResource Divider}" />
             <TextBlock Margin="0,17,0,10" Style="{StaticResource Text.Section}" Text="Vibrations" />
