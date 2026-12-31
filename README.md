@@ -11,8 +11,6 @@
 5. If you use HidHide, add `AMS2DualSenseFeedback.exe` to its Applications list.
 6. Run `AMS2DualSenseFeedback.exe` from the extracted folder, then start AMS 2 and drive. Windows may warn about an unknown publisher, because the app isn't signed.
 
-The [releases page](https://github.com/GoktugOcalan95/AMS2-DualSense-Feedback/releases) has older versions and the Developer build, which can also record telemetry to help track down a problem.
-
 ## Throttle and brake
 
 | Setting | What it does |
