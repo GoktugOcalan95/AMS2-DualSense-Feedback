@@ -256,6 +256,22 @@ internal static class SlipWallChecks
             Assert(lancer.Drivetrain == Drivetrain.All, "gravel undid all-wheel drive");
         });
 
+        check("Slip wall: wheels still spinning in an upshift, or dragged by engine braking, don't change their size", () =>
+        {
+            foreach ((string moment, float from, float to, int gear) in new[]
+                { ("upshift", 0.12f, 0.04f, 0), ("engine braking", 0f, -0.12f, 1) })
+            {
+                var drive = new Drive();
+                for (int i = 0; i <= 10; i++)
+                {
+                    float slip = from + (to - from) * i / 10;
+                    drive.Step(Car(slip, slip, gas: 0f, gear: gear, v: 20f));
+                }
+                float size = drive.Wall.Calibration.Scale.RearLeft;
+                Assert(MathF.Abs(size / 0.354f - 1) < 0.01f, $"{moment}: {size}");
+            }
+        });
+
         check("Slip wall: the track width is learned, so a clean corner reads no slip", () =>
         {
             // AMS 2's sign: left wheels at v + halfTrack * yaw, halfTrack -0.8 m. Lateral

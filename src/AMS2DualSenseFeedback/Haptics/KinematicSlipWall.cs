@@ -84,10 +84,14 @@ internal sealed class KinematicSlipWall
     private const double AfterBrakeSeconds = 0.3;
     // Sideways, the wheels turn slower than the car moves.
     private const float MaxSideways = 0.05f; // rad
+    // A wheel still spinning in a gear change, or dragged by engine braking, isn't driven but
+    // doesn't roll freely either. It shows in its speed changing against the car's.
+    private const float MaxRatioChange = 0.1f; // per second
 
     private readonly float[] _ema = new float[4];
     private readonly float[] _envelopeScale = new float[4];
     private readonly int[] _zeroTorqueSamples = new int[4];
+    private readonly float[] _lastRatio = new float[4];
     private readonly float[] _rejectedRatio = new float[4];
     private readonly int[] _rejectedCount = new int[4];
     private readonly float[][] _envelope = [new float[EnvelopeSize], new float[EnvelopeSize], new float[EnvelopeSize], new float[EnvelopeSize]];
@@ -354,6 +358,13 @@ internal sealed class KinematicSlipWall
         if (brake >= 0.02f) _brakedAt = time;
         bool sizesShow = !misleadingWheels && time - _brakedAt > AfterBrakeSeconds
             && MathF.Abs(MathF.Atan2(vx, vf)) < MaxSideways;
+        Span<bool> steady = stackalloc bool[4];
+        for (int i = 0; i < 4; i++)
+        {
+            float ratio = omega[i] > 0.5f ? vf / omega[i] : 0f;
+            steady[i] = _lastRatio[i] > 0f && MathF.Abs(ratio / _lastRatio[i] - 1f) < MaxRatioChange * (float)frameDt;
+            _lastRatio[i] = ratio;
+        }
         if (sizesShow && gear >= 0 && vf > 8f && MathF.Abs(yaw) < 0.05f)
         {
             bool zeroTorque = gear == 0 || gas < 0.15f || (MathF.Abs(gz) < 0.05f && vf < 25f);
@@ -367,7 +378,7 @@ internal sealed class KinematicSlipWall
                 if (omega[i] <= 0.5f) continue;
                 float ratio = vf / omega[i];
                 float current = EffectiveScale(i);
-                bool rollsFreely = zeroTorque && !(rearSpins && i >= 2 && _zeroTorqueSamples[i] < 3);
+                bool rollsFreely = zeroTorque && steady[i] && !(rearSpins && i >= 2 && _zeroTorqueSamples[i] < 3);
                 // Outliers only count against an EMA primed by zero-torque frames.
                 // The envelope must accept anything: a launch burnout can seed it
                 // low, and only later, higher samples can correct it.
@@ -538,6 +549,7 @@ internal sealed class KinematicSlipWall
         _lastForwardGear = 0;
         _blankUntil = double.NegativeInfinity;
         _historyCount = _historyNext = 0;
+        Array.Clear(_lastRatio);
         _lastFrame = _brakedAt = double.NegativeInfinity;
     }
 
