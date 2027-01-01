@@ -102,7 +102,7 @@ internal sealed class KinematicSlipWall
     private readonly float[] _rearDrive = new float[DriveSize];
     private int _driveCount;
 
-    private SlipPrior _prior;
+    private float _slipLimit;
 
     private double _lastFrame;
     private double _brakedAt;
@@ -120,13 +120,13 @@ internal sealed class KinematicSlipWall
     private float _liftPedal;
     private float _liftSlip;
 
-    public KinematicSlipWall(SlipPrior prior) => Reset(prior);
+    public KinematicSlipWall(float slipLimit) => Reset(slipLimit);
 
     public bool Active { get; private set; }
     public Drivetrain Drivetrain { get; private set; }
-    // Combined slip S (1 = at the tyre type's assumed limit).
+    // Combined slip S (1 = at the assumed limit).
     public float CombinedSlip { get; private set; }
-    // The rear slip angle alone (1 = at the tyre type's assumed limit), also off the throttle.
+    // The rear slip angle alone (1 = at the assumed limit), also off the throttle.
     public float RearSlide { get; private set; }
     public WheelCalibration Calibration
     {
@@ -137,9 +137,9 @@ internal sealed class KinematicSlipWall
         }
     }
 
-    public void Reset(SlipPrior prior)
+    public void Reset(float slipLimit)
     {
-        _prior = prior;
+        _slipLimit = slipLimit;
         Array.Clear(_ema);
         Array.Clear(_envelopeScale);
         Array.Clear(_zeroTorqueSamples);
@@ -215,7 +215,7 @@ internal sealed class KinematicSlipWall
         // Forward is -Z. Signed, so a spin past 90 degrees keeps counting as a slide; driving
         // in reverse would then read 180.
         float slideAngle = MathF.Abs(MathF.Atan2(vx - RearLever * yaw, -Finite(input.VelocityZ)));
-        RearSlide = speed >= RearSlideSpeed && gear >= 0 ? slideAngle / _prior.Alpha : 0f;
+        RearSlide = speed >= RearSlideSpeed && gear >= 0 ? slideAngle / _slipLimit : 0f;
 
         float slip = 0f, slipEffective = 0f;
         if (scalesReady)
@@ -448,12 +448,7 @@ internal sealed class KinematicSlipWall
         return kerb ? 0.35f * high + 0.65f * low : high;
     }
 
-    private float Combined(float kappa, float alpha)
-    {
-        float k = kappa / _prior.Kappa;
-        float a = alpha / _prior.Alpha;
-        return MathF.Sqrt(k * k + a * a);
-    }
+    private float Combined(float kappa, float alpha) => MathF.Sqrt(kappa * kappa + alpha * alpha) / _slipLimit;
 
     private float Percentile(ReadOnlySpan<float> values, float fraction)
     {

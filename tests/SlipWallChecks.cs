@@ -20,7 +20,7 @@ internal static class SlipWallChecks
 
     private sealed class Drive
     {
-        public readonly KinematicSlipWall Wall = new(SlipPrior.Slick);
+        public readonly KinematicSlipWall Wall = new(SlipLimit.Tarmac);
         public double Time = 1;
 
         // Learns wheel scales on lift-off, then RWD from straight acceleration.
@@ -134,7 +134,7 @@ internal static class SlipWallChecks
 
         check("Slip wall: a launch burnout cannot lock in wrong wheel sizes", () =>
         {
-            var wall = new KinematicSlipWall(SlipPrior.Slick);
+            var wall = new KinematicSlipWall(SlipLimit.Tarmac);
             double time = 1;
             bool Step(SlipWallInput input) { time += Frame; return wall.Update(input, time); }
             // Cold start: 50% rear wheelspin at 36 km/h seeds the rear scales low.
@@ -149,7 +149,7 @@ internal static class SlipWallChecks
         {
             KinematicSlipWall After(float front, float rear, double coast)
             {
-                var wall = new KinematicSlipWall(SlipPrior.Slick);
+                var wall = new KinematicSlipWall(SlipLimit.Tarmac);
                 double time = 1;
                 void Run(double seconds, SlipWallInput input)
                 { for (double end = time + seconds - 1e-6; time < end;) wall.Update(input, time += Frame); }
@@ -175,7 +175,7 @@ internal static class SlipWallChecks
         {
             Drivetrain After(float front)
             {
-                var wall = new KinematicSlipWall(SlipPrior.Slick);
+                var wall = new KinematicSlipWall(SlipLimit.Tarmac);
                 double time = 1;
                 void Run(double seconds, SlipWallInput input)
                 { for (double end = time + seconds; time < end;) wall.Update(input, time += Frame); }
@@ -191,7 +191,7 @@ internal static class SlipWallChecks
             Assert(After(front: 0.02f) == Drivetrain.All, "a real all-wheel drive car was changed");
 
             // The rear left wheel size reads 6% off for a moment, as after a slow corner.
-            var lancer = new KinematicSlipWall(SlipPrior.Slick);
+            var lancer = new KinematicSlipWall(SlipLimit.Tarmac);
             double time = 1;
             void Run(double seconds, SlipWallInput input)
             { for (double end = time + seconds; time < end;) lancer.Update(input, time += Frame); }
@@ -219,7 +219,7 @@ internal static class SlipWallChecks
             }
 
             // Recorded in the Lancer RS: gravel slows its driven front wheels to the car's speed.
-            var lancer = new KinematicSlipWall(SlipPrior.Slick);
+            var lancer = new KinematicSlipWall(SlipLimit.Tarmac);
             double time = 1;
             void Run(double seconds, SlipWallInput input)
             { for (double end = time + seconds; time < end;) lancer.Update(input, time += Frame); }

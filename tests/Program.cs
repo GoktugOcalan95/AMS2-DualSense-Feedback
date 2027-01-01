@@ -76,7 +76,7 @@ Check("Vanilla plays AMS 2's rumble at the chosen strength, Focused ignores it",
 
 Check("Focused: a slide plays in both grips, and no warning hides it", () =>
 {
-    // The limit on slicks is 0.08 rad: 1.25, 1.525, 1.35, 2.15 and 1 times the limit. From 1.47
+    // The limit on tarmac is 0.08 rad: 1.25, 1.525, 1.35, 2.15 and 1 times the limit. From 1.47
     // to 2.13 the left grip goes from 25% to 100%, the right from 50% to 100%. Once started it lasts to 1.28.
     var car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Focused });
     foreach ((float angle, int left, int right) in new[] { (0.100f, 0, 0), (0.122f, 80, 138), (0.108f, 64, 128), (0.172f, 255, 255), (0.080f, 0, 0) })

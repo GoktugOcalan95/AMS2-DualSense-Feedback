@@ -18,7 +18,7 @@ internal sealed class UndersteerDetector
     // In a spin the car hardly moves forwards, and dividing by that means nothing.
     private const float MinForward = 8f; // m/s
     private const float MinSteering = 0.035f;
-    // Excess and front slip angle, where 1 is the tyre type's assumed limit. The angle keeps
+    // Excess and front slip angle, where 1 is the assumed limit. The angle keeps
     // countersteer and changes of direction out: the car turns less than steered there too,
     // but with the front tyres well below their limit.
     private const float EngageExcess = 0.40f, ReleaseExcess = 0.30f, FullExcess = 0.65f;
@@ -36,7 +36,7 @@ internal sealed class UndersteerDetector
 
     private readonly SteeringRatio _ratio = new();
     private readonly Queue<(double Time, float Yaw)> _yaws = new();
-    private SlipPrior _prior;
+    private float _slipLimit;
     private bool _started;
     private double _lastTime;
     private double _lastFrame;
@@ -45,10 +45,10 @@ internal sealed class UndersteerDetector
     private double _engagedAt;
     private double _kerbUntil;
 
-    public UndersteerDetector(SlipPrior prior) => Reset(prior);
+    public UndersteerDetector(float slipLimit) => Reset(slipLimit);
 
     public bool Active { get; private set; }
-    // How far the car is from turning as steered, where 1 is the tyre type's assumed limit angle.
+    // How far the car is from turning as steered, where 1 is the assumed limit angle.
     public float Excess { get; private set; }
     // From 0, where the warning starts, to 1.
     public float Severity => Math.Clamp((Excess - EngageExcess) / (FullExcess - EngageExcess), 0f, 1f);
@@ -56,9 +56,9 @@ internal sealed class UndersteerDetector
     public float C1 => _ratio.C1;
     public float C2 => _ratio.C2;
 
-    public void Reset(SlipPrior prior)
+    public void Reset(float slipLimit)
     {
-        _prior = prior;
+        _slipLimit = slipLimit;
         _ratio.Reset();
         _started = false;
         _lastFrame = _kerbUntil = double.NegativeInfinity;
@@ -113,7 +113,7 @@ internal sealed class UndersteerDetector
         _engagedAt = time;
     }
 
-    // Both relative to the tyre type's limit. Null where they say nothing.
+    // Both relative to the limit. Null where they say nothing.
     private (float Excess, float FrontAngle)? Read(TelemetrySnapshot t)
     {
         float forward = -t.LocalVelocity.Z;
@@ -129,7 +129,7 @@ internal sealed class UndersteerDetector
         // The second part is negative when the rear slides outward.
         float frontAngle = under - direction * MathF.Atan2(t.LocalVelocity.X - RearLever * t.AngularVelocity.Y, forward);
         float excess = under - scale * _ratio.C2 * forward * yaw;
-        return (excess / _prior.Alpha, frontAngle / _prior.Alpha);
+        return (excess / _slipLimit, frontAngle / _slipLimit);
     }
 
     // Only calm cornering on a normal surface shows how much steering the car needs. Tight
@@ -144,7 +144,7 @@ internal sealed class UndersteerDetector
             || _steering * t.AngularVelocity.Y >= 0f || MathF.Abs(t.Steering - _steering) >= 0.02f
             || MathF.Abs(MathF.Atan2(t.LocalVelocity.X - RearLever * t.AngularVelocity.Y, speed)) >= 0.025f
             || !FrontOnGround(t) || OffTrack(t)
-            || (_prior != SlipPrior.Dirt && (t.Terrain.FrontLeft == runoffRoad || t.Terrain.FrontRight == runoffRoad)))
+            || (_slipLimit != SlipLimit.Dirt && (t.Terrain.FrontLeft == runoffRoad || t.Terrain.FrontRight == runoffRoad)))
             return;
         _ratio.Add(time, MathF.Abs(_steering), yaw, speed, left: t.AngularVelocity.Y > 0f);
     }
@@ -174,7 +174,7 @@ internal sealed class UndersteerDetector
 
     // Dirt tyres are made for these surfaces.
     private bool OffTrack(TelemetrySnapshot t)
-        => _prior != SlipPrior.Dirt && (Loose(t.Terrain.FrontLeft) || Loose(t.Terrain.FrontRight));
+        => _slipLimit != SlipLimit.Dirt && (Loose(t.Terrain.FrontLeft) || Loose(t.Terrain.FrontRight));
 
     // Rumble strips and drains.
     private static bool Kerb(uint terrain) => terrain is 10 or 11 or 25 or 40 or 41;

@@ -7,7 +7,7 @@ internal static class UndersteerChecks
     private const double Frame = 0.004;
     private const uint OnGround = 7, Airborne = 3; // as recorded in AMS 2
     private const uint Grass = 7, Kerb = 10;
-    private const float Limit = 0.08f; // rad, on slicks
+    private const float Limit = 0.08f; // rad, on tarmac
 
     private static void Assert(bool ok, string why)
     { if (!ok) throw new InvalidOperationException(why); }
@@ -26,12 +26,12 @@ internal static class UndersteerChecks
         uint FrontLeftFlags = OnGround, uint Terrain = 0, bool BrakeWarning = false, bool PitLane = false,
         float FrontSpin = 0f);
 
-    private sealed class Drive(SlipPrior prior)
+    private sealed class Drive(float slipLimit)
     {
         private const float HalfTrack = 0.8f;
         // Wheel speeds below are in m/s already.
         private static readonly WheelCalibration Wheels = new(true, new(1f, 1f, 1f, 1f), HalfTrack);
-        private readonly UndersteerDetector _detector = new(prior);
+        private readonly UndersteerDetector _detector = new(slipLimit);
         private double _time = 1;
 
         public float Severity => _detector.Severity;
@@ -101,7 +101,7 @@ internal static class UndersteerChecks
             foreach (Model car in new[] { Neutral, FrontHeavy })
                 foreach (bool tooMuch in new[] { true, false })
                 {
-                    Drive drive = new Drive(SlipPrior.Slick).Learn(car, 40, tooMuch, straightening: !tooMuch);
+                    Drive drive = new Drive(SlipLimit.Tarmac).Learn(car, 40, tooMuch, straightening: !tooMuch);
                     foreach ((float kmh, float tolerance) in new[] { (80f, 0.04f), (130f, 0.04f), (180f, 0.06f) })
                     {
                         float speed = kmh / 3.6f, wanted = car.C1 + car.C2 * speed * speed;
@@ -112,7 +112,7 @@ internal static class UndersteerChecks
 
             // The driver straightens up at the end of every corner, so only its first part is steady.
             // That gives a rough ratio, which whole steady corners then replace.
-            var quick = new Drive(SlipPrior.Slick);
+            var quick = new Drive(SlipLimit.Tarmac);
             for (int corner = 0; corner < 8; corner++)
             {
                 float speed = (60 + corner * 10) / 3.6f, yaw = 0.4f * 9.81f / speed, steering = Neutral.Steering(speed, yaw);
@@ -125,7 +125,7 @@ internal static class UndersteerChecks
 
             // Leaving the pits at 32 km/h, with far less steering than the car needs elsewhere.
             // The corners after it are fast ones, which say little against that much steering.
-            var pits = new Drive(SlipPrior.Slick);
+            var pits = new Drive(SlipLimit.Tarmac);
             pits.Warns(0.6, new Moment(9f, 0.42f, 0.196f, PitLane: true));
             for (int corner = 0; corner < 20; corner++)
             {
@@ -136,7 +136,7 @@ internal static class UndersteerChecks
             Assert(Math.Abs(pits.Ratio(130 / 3.6f) / 5.9f - 1) < 0.05f, $"after leaving the pits: {pits.Ratio(130 / 3.6f)}, not 5.9");
 
             // Front-wheel drive in the rain: out of most corners the front tyres spin and the car runs wide.
-            var spinning = new Drive(SlipPrior.Wet);
+            var spinning = new Drive(SlipLimit.Tarmac);
             for (int corner = 0; corner < 40; corner++)
             {
                 float speed = (60 + corner * 2) / 3.6f, yaw = 0.4f * 9.81f / speed, steering = Neutral.Steering(speed, yaw);
@@ -156,9 +156,9 @@ internal static class UndersteerChecks
             Assert(Learned().Warns(0.5, understeer), "missed understeer");
             Assert(Learned().Warns(0.5, understeer with { Left = false }), "missed understeer to the right");
             // Nothing learned yet, in cars that need less and more steering than the default.
-            Assert(new Drive(SlipPrior.Slick).Warns(0.5, Cornering(0.8f)), "missed clear understeer before the ratio was learned");
+            Assert(new Drive(SlipLimit.Tarmac).Warns(0.5, Cornering(0.8f)), "missed clear understeer before the ratio was learned");
             foreach (Model car in new[] { Neutral, FrontHeavy })
-                Assert(!new Drive(SlipPrior.Slick).Warns(0.5, new Moment(Speed, Yaw, car.Steering(Speed, Yaw), RearSlip: 0.07f)),
+                Assert(!new Drive(SlipLimit.Tarmac).Warns(0.5, new Moment(Speed, Yaw, car.Steering(Speed, Yaw), RearSlip: 0.07f)),
                     $"{car}: warned in clean cornering before the ratio was learned");
             Assert(!Learned().Warns(0.5, Cornering(0f)), "warned in clean cornering");
             Assert(!Learned().Warns(0.5, understeer with { RearSlip = 0f }), "warned with the front below its limit");
@@ -171,7 +171,7 @@ internal static class UndersteerChecks
             Assert(!kerb.Warns(0.5, understeer with { Terrain = Kerb }), "warned on a kerb");
             double onset = kerb.Until(true, 0.5, _ => understeer);
             Assert(onset is > 0.290 and < 0.310, $"warned {onset} s after a kerb");
-            Assert(new Drive(SlipPrior.Dirt).Learn(Neutral, 40).Warns(0.5, understeer with { Terrain = Grass, RearSlip = 0.2f, Steering = 0.4f }),
+            Assert(new Drive(SlipLimit.Dirt).Learn(Neutral, 40).Warns(0.5, understeer with { Terrain = Grass, RearSlip = 0.2f, Steering = 0.4f }),
                 "dirt tyres: missed understeer on grass");
             // The car turns left while the driver steers right to catch the rear.
             Assert(!Learned().Warns(0.5, new Moment(Speed, 0.5f, -0.1f, RearSlip: 0.3f)), "warned while countersteering");
@@ -193,6 +193,6 @@ internal static class UndersteerChecks
             Assert(drive.Until(false, 1, _ => Cornering(0f)) < 0.060, "easing the steering didn't end it");
         });
 
-        static Drive Learned() => new Drive(SlipPrior.Slick).Learn(Neutral, 40);
+        static Drive Learned() => new Drive(SlipLimit.Tarmac).Learn(Neutral, 40);
     }
 }

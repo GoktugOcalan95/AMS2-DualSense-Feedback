@@ -20,9 +20,9 @@ internal sealed class SlipFeedback
     private const double TcRecoverySeconds = 0.020;
     private const uint FormationLap = 4, Race = 5;
 
-    private readonly KinematicSlipWall _throttle = new(SlipPrior.Slick);
+    private readonly KinematicSlipWall _throttle = new(SlipLimit.Tarmac);
     private readonly BrakeSlipDetector _brake = new();
-    private readonly UndersteerDetector _understeer = new(SlipPrior.Slick);
+    private readonly UndersteerDetector _understeer = new(SlipLimit.Tarmac);
     private TelemetrySnapshot? _previous;
     private (SessionInfo, uint)? _learnedIn;
     private double _tcUntil = double.NegativeInfinity;
@@ -77,11 +77,11 @@ internal sealed class SlipFeedback
             if (_learnedIn != current)
             {
                 _learnedIn = current;
-                SlipPrior prior = SlipPrior.For(t.Session, t.RainDensity);
-                _dirtTyres = prior == SlipPrior.Dirt;
-                _throttle.Reset(prior);
+                float limit = SlipLimit.For(t.Session);
+                _dirtTyres = limit == SlipLimit.Dirt;
+                _throttle.Reset(limit);
                 _brake.Reset();
-                _understeer.Reset(prior);
+                _understeer.Reset(limit);
             }
         }
         double time = Seconds(t.ObservedTimestamp);
