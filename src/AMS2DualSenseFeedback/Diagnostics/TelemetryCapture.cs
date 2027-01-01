@@ -85,7 +85,6 @@ internal sealed class TelemetryCapture
         .. Trigger("right_trigger", f => f.RightTrigger),
         ("slip_active", r => r.Slip is { Active: true } ? "1" : "0"),
         ("combined_slip", r => Number(r.Slip?.CombinedSlip ?? 0)),
-        ("slip_scale", r => Number(r.Slip?.SlipScale ?? 0)),
         ("rear_slide", r => Number(r.Slip?.RearSlide ?? 0)),
         ("drivetrain", r => (r.Slip?.Drivetrain ?? Drivetrain.Unknown).ToString()),
         ("throttle_feedback_type", r => r.Settings.ThrottleFeedbackType.ToString()),

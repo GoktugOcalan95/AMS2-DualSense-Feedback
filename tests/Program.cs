@@ -152,22 +152,6 @@ Check("Focused: the rev limiter runs the left grip until the RPM falls, unless a
     Assert(level.Large == 0f && level.Small > 0f, $"with too much throttle: {level}");
 });
 
-Check("Focused: wheelspin doesn't move where a slide starts", () =>
-{
-    var car = new SlipDrive(new AppSettings { VibrationMode = VibrationMode.Focused });
-    float before = car.Engine.Slip!.SlipScale;
-    // The limit moves after 15 slides, at least a second apart.
-    for (int slide = 0; slide < 15; slide++)
-    {
-        car.Run(1.0, slip: 0.02f);
-        car.Run(0.2, slip: 0.25f);
-        car.Run(0.1, slip: 0.5f);
-    }
-    Assert(car.Engine.Slip!.SlipScale > before * 1.2f, "setup did not teach a higher limit");
-    FeedbackFrame frame = car.Run(0.5, slip: 0, throttle: 0, angle: 0.122f);
-    Assert(Near(frame, 80, 138), $"after wheelspin: {frame}");
-});
-
 Check("The throttle warning plays while stuck with spinning wheels, also on little throttle", () =>
 {
     // Crawling at 7 km/h in gravel while the wheels turn at 36.

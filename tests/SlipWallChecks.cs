@@ -73,69 +73,42 @@ internal static class SlipWallChecks
             Assert(!kerb.Run(0.150, Car(0.25f, 0.015f, angle: 0.03f)), "one free-spinning kerb wheel engaged the wall");
             var spin = new Drive();
             Assert(spin.Run(0.150, Car(0.25f, 0.25f, angle: 0.03f)), "both rear wheels spinning did not engage");
-
-            // Kerb hops spike wheel acceleration like a breakaway. Learning from
-            // them would drop the grip limit, and 0.09 slip (S = 1.1 on the
-            // 0.08 prior) would then fire the wall.
-            var learner = new Drive();
-            for (int hop = 0; hop < 25; hop++)
-            {
-                learner.Run(1.0, Car(0.04f, 0.04f));
-                learner.Run(0.048, Car(0.25f, 0.015f));
-            }
-            Assert(!learner.Run(0.100, Car(0.09f, 0.09f)), "kerb hops lowered the learned grip limit");
-        });
-
-        check("Slip wall: keeps the tyre type's grip limit until 15 slides", () =>
-        {
-            // The wheels break away from 0.04 slip, half the slick prior.
-            var drive = new Drive();
-            for (int slide = 1; slide <= 15; slide++)
-            {
-                Assert(drive.Wall.SlipScale == 0.08f, $"moved to {drive.Wall.SlipScale} after {slide - 1} slides");
-                drive.Run(1.0, Car(0.04f, 0.04f));
-                drive.Run(0.048, Car(0.25f, 0.25f));
-            }
-            // 15 slides at half the prior against its weight of 5: 0.625 of it.
-            Assert(MathF.Abs(drive.Wall.SlipScale - 0.05f) < 0.001f, $"{drive.Wall.SlipScale} after 15 slides, not 0.05");
         });
 
         check("Slip wall: hysteresis holds, a throttle lift releases at once, stale packets clear it", () =>
         {
-            // 54 km/h keeps the grip learner (> 65 km/h) on the 0.08 slick prior.
-            const float slow = 15f;
             var hold = new Drive();
-            Assert(hold.Run(0.064, Car(0.15f, 0.15f, v: slow)), "wall did not engage");
+            Assert(hold.Run(0.064, Car(0.15f, 0.15f)), "wall did not engage");
             // S = 1.0, between release 0.95 and engage 1.35.
             for (int i = 0; i < 20; i++)
-                Assert(hold.Step(Car(0.08f, 0.08f, v: slow)), "wall dropped inside the hysteresis band");
-            Assert(!hold.Step(Car(0.078f, 0.078f, gas: 0.6f, v: slow)), "a 0.2 throttle lift with falling slip did not release");
+                Assert(hold.Step(Car(0.08f, 0.08f)), "wall dropped inside the hysteresis band");
+            Assert(!hold.Step(Car(0.078f, 0.078f, gas: 0.6f)), "a 0.2 throttle lift with falling slip did not release");
 
             // Partial lift (0.8 -> 0.6) with slip falling from S 1.875 to 1.75 releases.
             static Drive Lifted()
             {
                 var drive = new Drive();
-                Assert(drive.Run(0.064, Car(0.15f, 0.15f, v: slow)), "wall did not engage");
-                Assert(!drive.Step(Car(0.14f, 0.14f, gas: 0.6f, v: slow)), "partial lift with falling slip did not release");
+                Assert(drive.Run(0.064, Car(0.15f, 0.15f)), "wall did not engage");
+                Assert(!drive.Step(Car(0.14f, 0.14f, gas: 0.6f)), "partial lift with falling slip did not release");
                 return drive;
             }
             // Lifting further, then re-applying 0.4 throttle into the slide, re-arms it.
             var trough = Lifted();
-            Assert(!trough.Run(0.100, Car(0.15f, 0.15f, gas: 0.3f, v: slow)), "wall re-engaged while lifted");
-            Assert(trough.Run(0.064, Car(0.15f, 0.15f, gas: 0.7f, v: slow)), "re-applied throttle into the slide did not re-arm");
+            Assert(!trough.Run(0.100, Car(0.15f, 0.15f, gas: 0.3f)), "wall re-engaged while lifted");
+            Assert(trough.Run(0.064, Car(0.15f, 0.15f, gas: 0.7f)), "re-applied throttle into the slide did not re-arm");
             // A lift that does not stop the slide: once the slide outgrows the
             // release point, the wall returns without more throttle.
             var regrow = Lifted();
-            Assert(!regrow.Run(0.048, Car(0.15f, 0.15f, gas: 0.6f, v: slow)), "wall returned before the slide grew");
-            Assert(regrow.Run(0.064, Car(0.17f, 0.17f, gas: 0.6f, v: slow)), "a growing slide after a partial lift did not bring the wall back");
+            Assert(!regrow.Run(0.048, Car(0.15f, 0.15f, gas: 0.6f)), "wall returned before the slide grew");
+            Assert(regrow.Run(0.064, Car(0.17f, 0.17f, gas: 0.6f)), "a growing slide after a partial lift did not bring the wall back");
             // At ~400 Hz, a one-packet dip while the slide still grows over
             // 15 ms is not "slip falling".
             var fast = new Drive();
-            Assert(fast.Run(0.064, Car(0.15f, 0.15f, v: slow)), "wall did not engage");
+            Assert(fast.Run(0.064, Car(0.15f, 0.15f)), "wall did not engage");
             for (int i = 0; i < 40; i++)
             {
                 float k = 0.15f + 0.001f * i - (i == 20 ? 0.003f : 0f);
-                Assert(fast.Step(Car(k, k, gas: 0.6f, v: slow), 0.0025), "a one-packet dip during a partial lift dropped the wall");
+                Assert(fast.Step(Car(k, k, gas: 0.6f), 0.0025), "a one-packet dip during a partial lift dropped the wall");
             }
 
             var brief = new Drive();

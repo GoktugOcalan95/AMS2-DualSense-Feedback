@@ -68,16 +68,11 @@ internal sealed class KinematicSlipWall
     private const float StuckSlip = 0.30f;
     private const float MinGas = 0.25f, MinGasStuck = 0.10f;
     private const float RearSlideSpeed = 30f; // km/h
-    private const float PriorWeight = 5f;
-    // Single slides differ by a factor of two, so the first few give a worse limit than the prior.
-    private const int SlidesToLearn = 15;
 
     private const int EnvelopeSize = 300;
     private const int EnvelopePrimeSamples = 15;
     private const int TrackSize = 80;
     private const int DriveSize = 20;
-    private const int ObservationSize = 64;
-    private const int HistorySize = 4;
     private const int RelearnSamples = 20;
 
     // A locked wheel needs a moment after braking to turn at the car's speed again.
@@ -107,18 +102,8 @@ internal sealed class KinematicSlipWall
     private readonly float[] _rearDrive = new float[DriveSize];
     private int _driveCount;
 
-    private readonly float[] _observations = new float[ObservationSize];
-    private int _observationCount, _observationNext;
-    private double _lastObservation;
-    private float _multiplier = 1f;
     private SlipPrior _prior;
 
-    private readonly double[] _historyTime = new double[HistorySize];
-    private readonly float[][] _historyWheel = [new float[HistorySize], new float[HistorySize], new float[HistorySize], new float[HistorySize]];
-    private readonly float[] _historyForward = new float[HistorySize];
-    private readonly float[] _historySlip = new float[HistorySize];
-    private readonly float[] _historyAngle = new float[HistorySize];
-    private int _historyCount, _historyNext;
     private double _lastFrame;
     private double _brakedAt;
 
@@ -139,16 +124,10 @@ internal sealed class KinematicSlipWall
 
     public bool Active { get; private set; }
     public Drivetrain Drivetrain { get; private set; }
-    // Combined slip S (1 = at the limit) and the learned slip limit.
+    // Combined slip S (1 = at the tyre type's assumed limit).
     public float CombinedSlip { get; private set; }
-    // The rear slip angle alone (1 = at the tyre type's assumed limit), also off the
-    // throttle. Not the learned limit: that follows wheelspin, so it moves within a lap and
-    // says nothing about the rear tyres of a front-wheel drive car.
+    // The rear slip angle alone (1 = at the tyre type's assumed limit), also off the throttle.
     public float RearSlide { get; private set; }
-    public float SlipScale => Math.Clamp(_multiplier * _prior.Kappa, 0.04f, 0.30f);
-
-    private float AngleLimit => Math.Clamp(_multiplier * _prior.Alpha, 0.04f, 0.30f);
-
     public WheelCalibration Calibration
     {
         get
@@ -171,11 +150,8 @@ internal sealed class KinematicSlipWall
         _halfTrack = 0f;
         _driveCount = 0;
         Drivetrain = Drivetrain.Unknown;
-        _observationCount = _observationNext = 0;
-        _lastObservation = double.NegativeInfinity;
         _started = false;
         ClearDetection();
-        _multiplier = 1f;
     }
 
     public bool ActiveAt(double time)
@@ -241,30 +217,24 @@ internal sealed class KinematicSlipWall
         float slideAngle = MathF.Abs(MathF.Atan2(vx - RearLever * yaw, -Finite(input.VelocityZ)));
         RearSlide = speed >= RearSlideSpeed && gear >= 0 ? slideAngle / _prior.Alpha : 0f;
 
-        float slip = 0f, slipEffective = 0f, slipAngle = 0f;
-        bool kerb = false;
+        float slip = 0f, slipEffective = 0f;
         if (scalesReady)
         {
-            float kappa0 = SlipScale;
-            float alpha0 = AngleLimit;
             if (Drivetrain != Drivetrain.Front)
             {
-                float k = AxleSlip(kappa[2], kappa[3], rearAngle, out kerb);
-                slip = Combined(k, rearAngle, kappa0, alpha0);
+                float k = AxleSlip(kappa[2], kappa[3], rearAngle);
+                slip = Combined(k, rearAngle);
                 slipEffective = k;
-                slipAngle = rearAngle;
             }
             if (Drivetrain != Drivetrain.Rear)
             {
                 // Front: longitudinal only; FWD throttle excess is spin/understeer.
-                float k = AxleSlip(kappa[0], kappa[1], 0f, out bool frontKerb);
-                float front = Combined(k, 0f, kappa0, alpha0);
+                float k = AxleSlip(kappa[0], kappa[1], 0f);
+                float front = Combined(k, 0f);
                 if (front > slip)
                 {
                     slip = front;
                     slipEffective = k;
-                    slipAngle = 0f;
-                    kerb = frontKerb;
                 }
             }
         }
@@ -277,8 +247,7 @@ internal sealed class KinematicSlipWall
             double frameDt = Math.Clamp(time - _lastFrame, FrameSeconds, 0.050);
             _lastFrame = time;
             CalibrateFrame(time, frameDt, omega, wheelSpeed, kappa, scalesReady, vx, vf, yaw,
-                Finite(input.LongitudinalG), gas, brake, speed, gear, blanked, slipEffective, slipAngle, kerb,
-                input.MisleadingWheels);
+                Finite(input.LongitudinalG), gas, brake, gear, blanked, input.MisleadingWheels);
         }
         return Active;
     }
@@ -347,8 +316,7 @@ internal sealed class KinematicSlipWall
 
     private void CalibrateFrame(double time, double frameDt, ReadOnlySpan<float> omega,
         ReadOnlySpan<float> wheelSpeed, ReadOnlySpan<float> kappa, bool scalesReady, float vx, float vf,
-        float yaw, float gz, float gas, float brake, float speed, int gear, bool blanked,
-        float slipEffective, float slipAngle, bool kerb, bool misleadingWheels)
+        float yaw, float gz, float gas, float brake, int gear, bool blanked, bool misleadingWheels)
     {
         bool forward = gear >= 1;
 
@@ -453,48 +421,6 @@ internal sealed class KinematicSlipWall
                 _driveCount = 0;
             }
         }
-
-        int index = _historyNext;
-        _historyTime[index] = time;
-        for (int i = 0; i < 4; i++) _historyWheel[i][index] = wheelSpeed[i];
-        _historyForward[index] = vf;
-        _historySlip[index] = slipEffective;
-        _historyAngle[index] = slipAngle;
-        _historyNext = (index + 1) % HistorySize;
-        _historyCount = Math.Min(_historyCount + 1, HistorySize);
-
-        // Once past peak grip, spare torque spins the wheel up faster
-        // than the car accelerates. The slip ~31 ms before that spike is this
-        // tyre's limit, with or without TC.
-        // A free-spinning kerb wheel spikes wheel acceleration without any
-        // tyre breakaway; it must not teach the learner a low grip limit.
-        if (Drivetrain == Drivetrain.Unknown || !scalesReady || _historyCount < HistorySize ||
-            blanked || kerb || time - _lastObservation <= 1.0 ||
-            slipEffective <= 0.05f || gas <= 0.35f || brake >= 0.05f || speed <= 65f)
-            return;
-        int back3 = (index + 1) % HistorySize;
-        int back2 = (index + 2) % HistorySize;
-        double span = time - _historyTime[back3];
-        if (span < 0.020 || span > 0.100) return;
-        int first = Drivetrain == Drivetrain.Rear ? 2 : 0;
-        int last = Drivetrain == Drivetrain.Front ? 1 : 3;
-        float wheelAcceleration = float.MinValue;
-        for (int i = first; i <= last; i++)
-            wheelAcceleration = MathF.Max(wheelAcceleration,
-                (wheelSpeed[i] - _historyWheel[i][back3]) / (float)span);
-        float excess = wheelAcceleration - (vf - _historyForward[back3]) / (float)span;
-        if (excess <= 15f) return;
-
-        float observed = Combined(_historySlip[back2], _historyAngle[back2], _prior.Kappa, _prior.Alpha);
-        float raw = MathF.Sqrt(_historySlip[back2] * _historySlip[back2] + _historyAngle[back2] * _historyAngle[back2]);
-        if (raw < 0.03f || raw > 0.35f) return;
-        _observations[_observationNext] = observed;
-        _observationNext = (_observationNext + 1) % ObservationSize;
-        _observationCount = Math.Min(_observationCount + 1, ObservationSize);
-        _lastObservation = time;
-        if (_observationCount < SlidesToLearn) return;
-        float median = Percentile(_observations.AsSpan(0, _observationCount), 0.5f);
-        _multiplier = (PriorWeight + _observationCount * median) / (PriorWeight + _observationCount);
     }
 
     // Rejected samples that keep agreeing with each other mean the learned size is wrong.
@@ -514,18 +440,18 @@ internal sealed class KinematicSlipWall
 
     // Airborne inside wheel over a kerb free-spins while the planted one
     // stays near zero: lean on the planted wheel unless the car is sliding.
-    private static float AxleSlip(float left, float right, float angle, out bool kerb)
+    private static float AxleSlip(float left, float right, float angle)
     {
         float high = MathF.Max(0f, MathF.Max(left, right));
         float low = MathF.Max(0f, MathF.Min(left, right));
-        kerb = low < 0.020f && high - low > 0.08f && angle < 0.105f;
+        bool kerb = low < 0.020f && high - low > 0.08f && angle < 0.105f;
         return kerb ? 0.35f * high + 0.65f * low : high;
     }
 
-    private static float Combined(float kappa, float alpha, float kappa0, float alpha0)
+    private float Combined(float kappa, float alpha)
     {
-        float k = kappa / kappa0;
-        float a = alpha / alpha0;
+        float k = kappa / _prior.Kappa;
+        float a = alpha / _prior.Alpha;
         return MathF.Sqrt(k * k + a * a);
     }
 
@@ -548,7 +474,6 @@ internal sealed class KinematicSlipWall
         _liftLatched = false;
         _lastForwardGear = 0;
         _blankUntil = double.NegativeInfinity;
-        _historyCount = _historyNext = 0;
         Array.Clear(_lastRatio);
         _lastFrame = _brakedAt = double.NegativeInfinity;
     }

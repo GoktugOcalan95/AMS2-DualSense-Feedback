@@ -3,8 +3,7 @@ using AMS2DualSenseFeedback.Telemetry;
 
 namespace AMS2DualSenseFeedback.Haptics;
 
-internal sealed record SlipReading(bool Active, float CombinedSlip, float SlipScale, Drivetrain Drivetrain,
-    float RearSlide);
+internal sealed record SlipReading(bool Active, float CombinedSlip, Drivetrain Drivetrain, float RearSlide);
 
 internal sealed record BrakeReading(bool Active, BrakeSlipMode Mode, float FrontSlip, float RearSlip);
 
@@ -13,7 +12,7 @@ internal sealed record UndersteerReading(bool Active, float Excess, float C1, fl
 // The brake and the steering use the wheel sizes the throttle's detector learns.
 internal sealed class SlipFeedback
 {
-    // How much of the learned slip limit starts the throttle warning.
+    // How much of the assumed slip limit starts the throttle warning.
     private const float ThrottleLimit = 1.05f;
     // Combined slip where the throttle warning is strongest. Only big slides go past it.
     private const float ThrottleFull = 3f;
@@ -95,8 +94,7 @@ internal sealed class SlipFeedback
             t.Throttle, time <= _tcUntil ? t.UnfilteredThrottle : t.Throttle, t.Brake, t.Gear,
             // Cars on dirt tyres have little else to learn on.
             MisleadingWheels: t.PitMode != Ams2PitMode.None || (!_dirtTyres && OnLooseGround(t.Terrain))), time, ThrottleLimit);
-        _reading = new SlipReading(_throttle.Active, _throttle.CombinedSlip, _throttle.SlipScale, _throttle.Drivetrain,
-            _throttle.RearSlide);
+        _reading = new SlipReading(_throttle.Active, _throttle.CombinedSlip, _throttle.Drivetrain, _throttle.RearSlide);
         WheelCalibration wheels = _throttle.Calibration;
         _brake.Update(t, time, wheels);
         Brake = new BrakeReading(_brake.Active, _brake.Mode, _brake.FrontSlip, _brake.RearSlip);
