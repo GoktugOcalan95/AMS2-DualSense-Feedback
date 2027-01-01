@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace AMS2DualSenseFeedback.Telemetry;
@@ -44,12 +45,15 @@ internal unsafe struct Ams2SharedMemoryPage
     [FieldOffset(6876)] public int Gear;
     [FieldOffset(6880)] public int GearCount;
     [FieldOffset(6888)] public byte AntiLockActive;
+    [FieldOffset(6908)] public fixed float Orientation[3];
     [FieldOffset(6920)] public fixed float LocalVelocity[3];
     [FieldOffset(6944)] public fixed float AngularVelocity[3];
     [FieldOffset(6956)] public fixed float LocalAcceleration[3];
     [FieldOffset(6992)] public fixed uint TyreFlags[4];
     [FieldOffset(7008)] public fixed uint Terrain[4];
+    [FieldOffset(7024)] public fixed float TyreY[4];
     [FieldOffset(7040)] public fixed float TyreRps[4];
+    [FieldOffset(7104)] public fixed float TyreHeightAboveGround[4];
     [FieldOffset(7300)] public float RainDensity;
     [FieldOffset(7320)] public uint SequenceNumber;
     [FieldOffset(7340)] public fixed float SuspensionTravel[4];
@@ -64,6 +68,7 @@ internal unsafe struct Ams2SharedMemoryPage
     public struct ParticipantInfo
     {
         public const int Size = 100;
+        [FieldOffset(68)] public Vector3 WorldPosition;
         [FieldOffset(80)] public float CurrentLapDistance;
         [FieldOffset(88)] public uint LapsCompleted;
         [FieldOffset(92)] public uint CurrentLap;

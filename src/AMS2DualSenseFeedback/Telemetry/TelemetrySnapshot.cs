@@ -43,6 +43,13 @@ internal sealed class TelemetrySnapshot
     public Wheels<uint> Terrain { get; init; }
     public Wheels<float> SuspensionTravel { get; init; }
     public Wheels<float> SuspensionVelocity { get; init; }
+    // Pitch, heading and roll in rad.
+    public Vector3 Orientation { get; init; }
+    // Height in the car, and above the road.
+    public Wheels<float> TyreY { get; init; }
+    public Wheels<float> TyreHeightAboveGround { get; init; }
+    // A fixed point of the car, not its centre of mass, which LocalVelocity is measured at.
+    public Vector3 WorldPosition { get; init; }
     public uint CarFlags { get; init; }
     // The game sets this bit only while TC cuts the throttle.
     public bool TractionControlActive => (CarFlags & (1 << 6)) != 0;

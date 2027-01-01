@@ -111,6 +111,10 @@ internal sealed unsafe class Ams2SharedMemoryReader(string mapName = "$pcars2$")
             Terrain = PerWheel(page->Terrain),
             SuspensionTravel = PerWheel(page->SuspensionTravel),
             SuspensionVelocity = PerWheel(page->SuspensionVelocity),
+            Orientation = Vector(page->Orientation),
+            TyreY = PerWheel(page->TyreY),
+            TyreHeightAboveGround = PerWheel(page->TyreHeightAboveGround),
+            WorldPosition = participant.WorldPosition,
             CarFlags = page->CarFlags,
             AntiLockActive = page->AntiLockActive != 0,
             AntiLockSetting = page->AntiLockSetting,
@@ -137,7 +141,8 @@ internal sealed unsafe class Ams2SharedMemoryReader(string mapName = "$pcars2$")
     private static bool IsFinite(TelemetrySnapshot t)
         => float.IsFinite(t.SpeedMetersPerSecond + t.Rpm + t.MaxRpm + t.Throttle + t.UnfilteredThrottle + t.Brake + t.Clutch
             + t.Steering + t.EngineTorque + t.RainDensity + Sum(t.LocalVelocity) + Sum(t.AngularVelocity)
-            + Sum(t.LocalAcceleration) + Sum(t.TyreRps) + Sum(t.SuspensionVelocity));
+            + Sum(t.LocalAcceleration) + Sum(t.TyreRps) + Sum(t.SuspensionVelocity) + Sum(t.Orientation)
+            + Sum(t.TyreY) + Sum(t.TyreHeightAboveGround) + Sum(t.WorldPosition));
 
     private static float Sum(Vector3 v) => v.X + v.Y + v.Z;
     private static float Sum(Wheels<float> w) => w.FrontLeft + w.FrontRight + w.RearLeft + w.RearRight;

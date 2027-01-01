@@ -26,14 +26,18 @@ Check("The reader returns only complete new updates, from the header's offsets",
     view.Write(8, 2u);
     view.Write(20, 3);
     view.Write(28 + 3 * 100 + 88, 7u);
+    view.Write(28 + 3 * 100 + 68 + 8, 850.5f);
     view.WriteArray(6444, Encoding.UTF8.GetBytes("McLaren 720S GT3"), 0, 16);
     view.Write(6436, -0.75f);
     view.Write(6808, 5u);
     view.Write(6852, 7100f);
     view.Write(6880, 6);
     view.Write(6888, (byte)1);
+    view.Write(6908 + 4, 1.5f);
     view.Write(6920 + 8, -61.5f);
+    view.Write(7024 + 12, -0.125f);
     view.Write(7040 + 12, 28.25f);
+    view.Write(7104 + 12, 0.0625f);
     view.Write(7300, 0.5f);
     view.Write(7340, 0.031f);
     view.Write(7356 + 12, -0.25f);
@@ -47,6 +51,7 @@ Check("The reader returns only complete new updates, from the header's offsets",
     Assert(t.LapsCompleted == 7 && t.Rpm == 7100f && t.GearCount == 6 && t.AntiLockActive && t.TractionControlSetting == 4, "car values");
     Assert(t.LocalVelocity.Z == -61.5f && t.TyreRps.RearRight == 28.25f && t.RainDensity == 0.5f && t.UnfilteredSteering == -0.75f, "physics values");
     Assert(t.SuspensionTravel.FrontLeft == 0.031f && t.SuspensionVelocity.RearRight == -0.25f, "suspension");
+    Assert(t.WorldPosition.Z == 850.5f && t.Orientation.Y == 1.5f && t.TyreY.RearRight == -0.125f && t.TyreHeightAboveGround.RearRight == 0.0625f, "position");
     Assert(t.Session.CarName == "McLaren 720S GT3" && t.Session.TyreCompound.RearRight == "Slick", "names");
     Assert(reader.TryReadNext() is null, "returned the same update twice");
 
