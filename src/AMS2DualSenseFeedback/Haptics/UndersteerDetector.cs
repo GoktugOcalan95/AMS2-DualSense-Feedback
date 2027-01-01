@@ -31,6 +31,8 @@ internal sealed class UndersteerDetector
     private const float MaxGrowth = 0.05f;
     // A front wheel on a kerb makes the car turn less for a moment, whatever the driver does.
     private const double KerbSeconds = 0.200;
+    // Front tyres spinning under power push the car wide, so it seems to need more steering.
+    private const float MaxFrontSpin = 0.03f;
 
     private readonly SteeringRatio _ratio = new();
     private readonly Queue<(double Time, float Yaw)> _yaws = new();
@@ -67,7 +69,7 @@ internal sealed class UndersteerDetector
     public bool ActiveAt(double time)
         => Active && time >= _lastTime && time - _lastTime <= StaleSeconds;
 
-    public void Update(TelemetrySnapshot t, double time, bool brakeWarning)
+    public void Update(TelemetrySnapshot t, double time, bool brakeWarning, in WheelCalibration wheels)
     {
         bool gap = !_started || time < _lastTime || time - _lastTime > StaleSeconds;
         double dt = gap ? 0 : time - _lastTime;
@@ -88,7 +90,7 @@ internal sealed class UndersteerDetector
         if (time - _lastFrame >= FrameSeconds)
         {
             _lastFrame = time;
-            Learn(t, time);
+            if (FrontSpin(t, wheels) < MaxFrontSpin) Learn(t, time);
         }
 
         (float Excess, float FrontAngle)? reading = Read(t);
@@ -151,6 +153,17 @@ internal sealed class UndersteerDetector
     {
         Active = false;
         _aboveSeconds = 0;
+    }
+
+    // How much faster the faster front tyre turns than the car moves. 0 until the wheel sizes are known.
+    private static float FrontSpin(TelemetrySnapshot t, in WheelCalibration wheels)
+    {
+        if (!wheels.Ready) return 0f;
+        float forward = MathF.Abs(t.LocalVelocity.Z), turn = wheels.HalfTrack * t.AngularVelocity.Y;
+        return MathF.Max(Spin(forward + turn, t.TyreRps.FrontLeft, wheels.Scale.FrontLeft),
+            Spin(forward - turn, t.TyreRps.FrontRight, wheels.Scale.FrontRight));
+
+        static float Spin(float ground, float rps, float scale) => (MathF.Abs(rps) * scale - ground) / MathF.Max(ground, 5f);
     }
 
     private static bool FrontOnGround(TelemetrySnapshot t)

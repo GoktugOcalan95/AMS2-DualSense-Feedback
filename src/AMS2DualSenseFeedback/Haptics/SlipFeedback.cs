@@ -10,7 +10,7 @@ internal sealed record BrakeReading(bool Active, BrakeSlipMode Mode, float Front
 
 internal sealed record UndersteerReading(bool Active, float Excess, float C1, float C2);
 
-// The brake uses the wheel sizes the throttle's detector learns.
+// The brake and the steering use the wheel sizes the throttle's detector learns.
 internal sealed class SlipFeedback
 {
     // How much of the learned slip limit starts the throttle warning.
@@ -97,9 +97,10 @@ internal sealed class SlipFeedback
             MisleadingWheels: t.PitMode != Ams2PitMode.None || (!_dirtTyres && OnLooseGround(t.Terrain))), time, ThrottleLimit);
         _reading = new SlipReading(_throttle.Active, _throttle.CombinedSlip, _throttle.SlipScale, _throttle.Drivetrain,
             _throttle.RearSlide);
-        _brake.Update(t, time, _throttle.Calibration);
+        WheelCalibration wheels = _throttle.Calibration;
+        _brake.Update(t, time, wheels);
         Brake = new BrakeReading(_brake.Active, _brake.Mode, _brake.FrontSlip, _brake.RearSlip);
-        _understeer.Update(t, time, _brake.Active);
+        _understeer.Update(t, time, _brake.Active, wheels);
         Understeer = new UndersteerReading(_understeer.Active, _understeer.Excess, _understeer.C1, _understeer.C2);
     }
 

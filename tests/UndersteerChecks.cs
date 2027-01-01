@@ -23,10 +23,14 @@ internal static class UndersteerChecks
     // Steering and yaw as the driver sees them: positive is the direction of the turn.
     // RearSlip is how far the rear slides outward, in rad.
     private sealed record Moment(float Speed, float Yaw, float Steering, float RearSlip = 0f, bool Left = true,
-        uint FrontLeftFlags = OnGround, uint Terrain = 0, bool BrakeWarning = false, bool PitLane = false);
+        uint FrontLeftFlags = OnGround, uint Terrain = 0, bool BrakeWarning = false, bool PitLane = false,
+        float FrontSpin = 0f);
 
     private sealed class Drive(SlipPrior prior)
     {
+        private const float HalfTrack = 0.8f;
+        // Wheel speeds below are in m/s already.
+        private static readonly WheelCalibration Wheels = new(true, new(1f, 1f, 1f, 1f), HalfTrack);
         private readonly UndersteerDetector _detector = new(prior);
         private double _time = 1;
 
@@ -42,14 +46,16 @@ internal static class UndersteerChecks
                 _time += Frame;
                 Moment m = moment(t);
                 float side = m.Left ? 1f : -1f;
+                float left = m.Speed + HalfTrack * side * m.Yaw, right = m.Speed - HalfTrack * side * m.Yaw;
                 _detector.Update(new TelemetrySnapshot
                 {
                     ObservedTimestamp = 0, Sequence = 2, Session = new("", "", "", "", default), SpeedMetersPerSecond = m.Speed,
                     PitMode = m.PitLane ? Ams2PitMode.DrivingOutOfPits : Ams2PitMode.None,
                     Steering = -side * m.Steering, AngularVelocity = new(0, side * m.Yaw, 0),
                     LocalVelocity = new(side * (1.30f * m.Yaw - m.Speed * MathF.Tan(m.RearSlip)), 0, -m.Speed),
+                    TyreRps = new(left * (1 + m.FrontSpin), right * (1 + m.FrontSpin), left, right),
                     TyreFlags = new(m.FrontLeftFlags, OnGround, OnGround, OnGround), Terrain = new(m.Terrain, 0, 0, 0)
-                }, _time, m.BrakeWarning);
+                }, _time, m.BrakeWarning, Wheels);
                 if (_detector.ActiveAt(_time) == active) return t + Frame;
             }
             return double.NaN;
@@ -128,6 +134,18 @@ internal static class UndersteerChecks
                 pits.Warns(0.2, new Moment(speed, 0f, 0f));
             }
             Assert(Math.Abs(pits.Ratio(130 / 3.6f) / 5.9f - 1) < 0.05f, $"after leaving the pits: {pits.Ratio(130 / 3.6f)}, not 5.9");
+
+            // Front-wheel drive in the rain: out of most corners the front tyres spin and the car runs wide.
+            var spinning = new Drive(SlipPrior.Wet);
+            for (int corner = 0; corner < 40; corner++)
+            {
+                float speed = (60 + corner * 2) / 3.6f, yaw = 0.4f * 9.81f / speed, steering = Neutral.Steering(speed, yaw);
+                bool spins = corner % 4 != 0;
+                spinning.Until(true, 0.6, _ => new Moment(speed, yaw, steering * (spins ? 1.8f : 1f), Left: corner % 2 == 0,
+                    FrontSpin: spins ? 0.06f : 0.01f));
+                spinning.Warns(0.2, new Moment(speed, 0f, 0f));
+            }
+            Assert(Math.Abs(spinning.Ratio(130 / 3.6f) / 5.9f - 1) < 0.05f, $"with spinning front tyres: {spinning.Ratio(130 / 3.6f)}, not 5.9");
 
             static float Straightening(double t) => 1f - 0.8f * (float)Math.Clamp((t - 0.5) / 0.3, 0, 1);
         });
