@@ -16,7 +16,7 @@ internal static class SlipWallChecks
         v * 3.6f, v * MathF.Tan(angle), v, 0f, 0.3f,
         v * (1 + front) / 0.343f, v * (1 + front) / 0.343f,
         v * (1 + rearLeft) / 0.354f, v * (1 + rearRight) / 0.354f,
-        gas, gas, 0f, gear);
+        gas, gas, 0f, gear, RearAxle: 1.3f);
 
     private sealed class Drive
     {
@@ -251,7 +251,7 @@ internal static class SlipWallChecks
             // velocity cancels the yaw at the rear axle (1.3 m lever): zero slip angle.
             const float v = 20f, yaw = 0.5f, left = v - 0.8f * yaw, right = v + 0.8f * yaw;
             var corner = new SlipWallInput(v * 3.6f, 1.3f * yaw, v, yaw, 0.3f,
-                left / 0.343f, right / 0.343f, left / 0.354f, right / 0.354f, 0.3f, 0.3f, 0f, 4);
+                left / 0.343f, right / 0.343f, left / 0.354f, right / 0.354f, 0.3f, 0.3f, 0f, 4, RearAxle: 1.3f);
             var drive = new Drive();
             drive.Step(corner);
             // Without the width the outer wheel reads 2% spin: 0.02 / 0.08 = 0.25.

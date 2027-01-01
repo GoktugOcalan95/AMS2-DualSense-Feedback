@@ -540,6 +540,7 @@ Check("The shift light doesn't flicker, and the lightbar shows shift before ABS 
 SlipWallChecks.Run(Check);
 BrakeSlipChecks.Run(Check);
 UndersteerChecks.Run(Check);
+CarDimensionsChecks.Run(Check);
 
 Check("A capture is a complete .csv.gz with matching columns", () =>
 {

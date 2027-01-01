@@ -10,8 +10,6 @@ internal sealed class UndersteerDetector
     private const double StaleSeconds = 0.120;
     private const double FrameSeconds = 0.015;
     private const double SteeringSmoothSeconds = 0.060;
-    // Generic distances. The rear one matches KinematicSlipWall.
-    private const float Wheelbase = 2.6f, RearLever = 1.30f;
     private const float G = 9.81f;
 
     private const float MinSpeed = 35f; // km/h
@@ -69,7 +67,7 @@ internal sealed class UndersteerDetector
     public bool ActiveAt(double time)
         => Active && time >= _lastTime && time - _lastTime <= StaleSeconds;
 
-    public void Update(TelemetrySnapshot t, double time, bool brakeWarning, in WheelCalibration wheels)
+    public void Update(TelemetrySnapshot t, double time, bool brakeWarning, in WheelCalibration wheels, CarDimensions car)
     {
         bool gap = !_started || time < _lastTime || time - _lastTime > StaleSeconds;
         double dt = gap ? 0 : time - _lastTime;
@@ -90,10 +88,10 @@ internal sealed class UndersteerDetector
         if (time - _lastFrame >= FrameSeconds)
         {
             _lastFrame = time;
-            if (FrontSpin(t, wheels) < MaxFrontSpin) Learn(t, time);
+            if (FrontSpin(t, wheels) < MaxFrontSpin) Learn(t, time, car);
         }
 
-        (float Excess, float FrontAngle)? reading = Read(t);
+        (float Excess, float FrontAngle)? reading = Read(t, car);
         (Excess, float frontAngle) = reading ?? default;
         if (Kerb(t.Terrain.FrontLeft) || Kerb(t.Terrain.FrontRight)) _kerbUntil = time + KerbSeconds;
         // Grass and gravel say nothing about the limit on tarmac. The brake warning says to
@@ -114,7 +112,7 @@ internal sealed class UndersteerDetector
     }
 
     // Both relative to the limit. Null where they say nothing.
-    private (float Excess, float FrontAngle)? Read(TelemetrySnapshot t)
+    private (float Excess, float FrontAngle)? Read(TelemetrySnapshot t, CarDimensions car)
     {
         float forward = -t.LocalVelocity.Z;
         float steering = MathF.Abs(_steering);
@@ -124,10 +122,10 @@ internal sealed class UndersteerDetector
         // Turning left is positive yaw but negative steering.
         float direction = -MathF.Sign(_steering);
         float yaw = direction * t.AngularVelocity.Y;
-        float scale = Wheelbase / _ratio.C1;
+        float scale = car.Wheelbase / _ratio.C1;
         float under = scale * (steering - _ratio.C1 * yaw / forward);
         // The second part is negative when the rear slides outward.
-        float frontAngle = under - direction * MathF.Atan2(t.LocalVelocity.X - RearLever * t.AngularVelocity.Y, forward);
+        float frontAngle = under - direction * MathF.Atan2(t.LocalVelocity.X - car.RearAxle * t.AngularVelocity.Y, forward);
         float excess = under - scale * _ratio.C2 * forward * yaw;
         return (excess / _slipLimit, frontAngle / _slipLimit);
     }
@@ -135,14 +133,14 @@ internal sealed class UndersteerDetector
     // Only calm cornering on a normal surface shows how much steering the car needs. Tight
     // turns in the pit lane read far too low, and with that much steering one outweighs the
     // fast corners of a whole drive.
-    private void Learn(TelemetrySnapshot t, double time)
+    private void Learn(TelemetrySnapshot t, double time, CarDimensions car)
     {
         const uint runoffRoad = 46;
         float speed = MathF.Abs(t.LocalVelocity.Z), yaw = MathF.Abs(t.AngularVelocity.Y);
         float lateral = speed * yaw / G;
         if (t.PitMode != Ams2PitMode.None || t.SpeedMetersPerSecond * 3.6f < 30f || t.Brake >= 0.03f || lateral is <= 0.18f or >= 0.55f || yaw < 0.05f
             || _steering * t.AngularVelocity.Y >= 0f || MathF.Abs(t.Steering - _steering) >= 0.02f
-            || MathF.Abs(MathF.Atan2(t.LocalVelocity.X - RearLever * t.AngularVelocity.Y, speed)) >= 0.025f
+            || MathF.Abs(MathF.Atan2(t.LocalVelocity.X - car.RearAxle * t.AngularVelocity.Y, speed)) >= 0.025f
             || !FrontOnGround(t) || OffTrack(t)
             || (_slipLimit != SlipLimit.Dirt && (t.Terrain.FrontLeft == runoffRoad || t.Terrain.FrontRight == runoffRoad)))
             return;

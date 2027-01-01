@@ -31,6 +31,8 @@ internal static class UndersteerChecks
         private const float HalfTrack = 0.8f;
         // Wheel speeds below are in m/s already.
         private static readonly WheelCalibration Wheels = new(true, new(1f, 1f, 1f, 1f), HalfTrack);
+        // Drives no road to learn another car from.
+        private static readonly CarDimensions Typical = new();
         private readonly UndersteerDetector _detector = new(slipLimit);
         private double _time = 1;
 
@@ -55,7 +57,7 @@ internal static class UndersteerChecks
                     LocalVelocity = new(side * (1.30f * m.Yaw - m.Speed * MathF.Tan(m.RearSlip)), 0, -m.Speed),
                     TyreRps = new(left * (1 + m.FrontSpin), right * (1 + m.FrontSpin), left, right),
                     TyreFlags = new(m.FrontLeftFlags, OnGround, OnGround, OnGround), Terrain = new(m.Terrain, 0, 0, 0)
-                }, _time, m.BrakeWarning, Wheels);
+                }, _time, m.BrakeWarning, Wheels, Typical);
                 if (_detector.ActiveAt(_time) == active) return t + Frame;
             }
             return double.NaN;

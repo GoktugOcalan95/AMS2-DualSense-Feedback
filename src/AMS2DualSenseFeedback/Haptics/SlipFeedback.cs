@@ -7,7 +7,7 @@ internal sealed record SlipReading(bool Active, float CombinedSlip, Drivetrain D
 
 internal sealed record BrakeReading(bool Active, BrakeSlipMode Mode, float FrontSlip, float RearSlip);
 
-internal sealed record UndersteerReading(bool Active, float Excess, float C1, float C2);
+internal sealed record UndersteerReading(bool Active, float Excess, float C1, float C2, float Wheelbase, float RearAxle);
 
 // The brake and the steering use the wheel sizes the throttle's detector learns.
 internal sealed class SlipFeedback
@@ -23,6 +23,8 @@ internal sealed class SlipFeedback
     private readonly KinematicSlipWall _throttle = new(SlipLimit.Tarmac);
     private readonly BrakeSlipDetector _brake = new();
     private readonly UndersteerDetector _understeer = new(SlipLimit.Tarmac);
+    private readonly CarDimensions _car = new();
+    private string _carName = "";
     private TelemetrySnapshot? _previous;
     private (SessionInfo, uint)? _learnedIn;
     private double _tcUntil = double.NegativeInfinity;
@@ -72,6 +74,12 @@ internal sealed class SlipFeedback
         // The name is blank for a moment while a session loads or unloads.
         if (t.Session.CarName.Length != 0)
         {
+            // Tyres and sessions don't change where the axles are.
+            if (_carName != t.Session.CarName)
+            {
+                _carName = t.Session.CarName;
+                _car.Reset();
+            }
             // The race continues the formation lap's session.
             (SessionInfo, uint) current = (t.Session, t.SessionState == FormationLap ? Race : t.SessionState);
             if (_learnedIn != current)
@@ -85,21 +93,23 @@ internal sealed class SlipFeedback
             }
         }
         double time = Seconds(t.ObservedTimestamp);
+        _car.Update(t, time);
         if (t.TractionControlActive) _tcUntil = time + TcRecoverySeconds;
         _throttle.Update(new SlipWallInput(
             t.SpeedMetersPerSecond * 3.6f, t.LocalVelocity.X, t.LocalVelocity.Z, t.AngularVelocity.Y,
             t.LocalAcceleration.Z / 9.81f,
             t.TyreRps.FrontLeft, t.TyreRps.FrontRight, t.TyreRps.RearLeft, t.TyreRps.RearRight,
             // Not the pedal during a shift, when the power is really off.
-            t.Throttle, time <= _tcUntil ? t.UnfilteredThrottle : t.Throttle, t.Brake, t.Gear,
+            t.Throttle, time <= _tcUntil ? t.UnfilteredThrottle : t.Throttle, t.Brake, t.Gear, _car.RearAxle,
             // Cars on dirt tyres have little else to learn on.
             MisleadingWheels: t.PitMode != Ams2PitMode.None || (!_dirtTyres && OnLooseGround(t.Terrain))), time, ThrottleLimit);
         _reading = new SlipReading(_throttle.Active, _throttle.CombinedSlip, _throttle.Drivetrain, _throttle.RearSlide);
         WheelCalibration wheels = _throttle.Calibration;
         _brake.Update(t, time, wheels);
         Brake = new BrakeReading(_brake.Active, _brake.Mode, _brake.FrontSlip, _brake.RearSlip);
-        _understeer.Update(t, time, _brake.Active, wheels);
-        Understeer = new UndersteerReading(_understeer.Active, _understeer.Excess, _understeer.C1, _understeer.C2);
+        _understeer.Update(t, time, _brake.Active, wheels, _car);
+        Understeer = new UndersteerReading(_understeer.Active, _understeer.Excess, _understeer.C1, _understeer.C2,
+            _car.Wheelbase, _car.RearAxle);
     }
 
     private static bool OnLooseGround(Wheels<uint> terrain)

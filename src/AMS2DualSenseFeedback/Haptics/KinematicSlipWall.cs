@@ -5,7 +5,8 @@ namespace AMS2DualSenseFeedback.Haptics;
 // Units: speed km/h, velocity m/s, yaw rad/s, LongitudinalG in G. Gear is
 // -1 reverse, 0 neutral, 1+ forward. Wheel speed may be in any unit or sign:
 // every wheel learns its own |v / omega| scale. Gas is what the engine gets. Pedal is the
-// same without TC's cuts, so they don't look like the driver lifting. Misleading wheels say
+// same without TC's cuts, so they don't look like the driver lifting. RearAxle is how far it is
+// behind the centre of mass, in m. Misleading wheels say
 // nothing about their size or which are driven: in the pit lane the game makes up their speed, and
 // grass and gravel drag them.
 internal readonly record struct SlipWallInput(
@@ -22,6 +23,7 @@ internal readonly record struct SlipWallInput(
     float Pedal,
     float Brake,
     int Gear,
+    float RearAxle,
     bool MisleadingWheels = false);
 
 // What the wheel speeds mean in m/s: a scale for each wheel, and half the track
@@ -58,8 +60,6 @@ internal sealed class KinematicSlipWall
     // its release slip brings the wall back: the lift was not enough.
     private const float RegrowFactor = 1.15f;
     private const float OnsetSlipFloor = 0.03f;
-    // Generic CG-to-rear-axle distance; the sign matches AMS 2's axes.
-    private const float RearLever = 1.30f;
     // The slip angle says little at walking pace, so below this only wheelspin counts.
     private const float AngleSpeed = 20f; // km/h
     // Digging in on grass or gravel: the wheels spin on little throttle, and keep spinning
@@ -211,10 +211,10 @@ internal sealed class KinematicSlipWall
             wheelSpeed[i] = omega[i] * scale[i];
             kappa[i] = scalesReady ? (wheelSpeed[i] - ground) / MathF.Max(ground, 5f) : 0f;
         }
-        float rearAngle = speed >= AngleSpeed ? MathF.Abs(MathF.Atan2(vx - RearLever * yaw, vf)) : 0f;
+        float rearAngle = speed >= AngleSpeed ? MathF.Abs(MathF.Atan2(vx - input.RearAxle * yaw, vf)) : 0f;
         // Forward is -Z. Signed, so a spin past 90 degrees keeps counting as a slide; driving
         // in reverse would then read 180.
-        float slideAngle = MathF.Abs(MathF.Atan2(vx - RearLever * yaw, -Finite(input.VelocityZ)));
+        float slideAngle = MathF.Abs(MathF.Atan2(vx - input.RearAxle * yaw, -Finite(input.VelocityZ)));
         RearSlide = speed >= RearSlideSpeed && gear >= 0 ? slideAngle / _slipLimit : 0f;
 
         float slip = 0f, slipEffective = 0f;

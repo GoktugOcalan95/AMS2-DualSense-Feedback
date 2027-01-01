@@ -101,6 +101,8 @@ internal sealed class TelemetryCapture
         ("understeer_excess", r => Number(r.Understeer?.Excess ?? 0)),
         ("steering_c1", r => Number(r.Understeer?.C1 ?? 0)),
         ("steering_c2", r => Number(r.Understeer?.C2 ?? 0, "F7")),
+        ("wheelbase", r => Number(r.Understeer?.Wheelbase ?? 0)),
+        ("rear_axle", r => Number(r.Understeer?.RearAxle ?? 0)),
         ("vibration_mode", r => r.Settings.VibrationMode.ToString()),
         ("vibration_percent", r => Text(r.Settings.VibrationPercent)),
         ("shift_rpm", r => Number(r.ShiftRpm ?? 0, "F0")),
