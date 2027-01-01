@@ -39,8 +39,6 @@
 | **Brake, with ABS** | Driven tyres run out of grip while cornering with ABS active |
 | **Brake, without ABS** | Wheels lock up |
 
-The app learns the grip limit for each car while you drive. It starts with a typical value for the tyres and switches to the car's own after a lap or two.
-
 ## Vibrations
 
 **Vibration strength** sets how strong the vibrations are for the chosen **Vibration mode**:

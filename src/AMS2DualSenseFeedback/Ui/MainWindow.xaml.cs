@@ -206,8 +206,7 @@ internal sealed partial class MainWindow : Window
         ShowResistance(ThrottleCurveRow, ThrottleStrengthRow, "R2", settings.ThrottleResistanceCurve, settings.ThrottleResistanceStrength);
         ShowResistance(BrakeCurveRow, BrakeStrengthRow, "L2", settings.BrakeResistanceCurve, settings.BrakeResistanceStrength);
         ThrottleFeedbackRow.ShowHelp(
-            "How R2 warns you when the driven tyres slide past their grip limit. The app learns that limit for each car while " +
-            "you drive. It starts with a typical value for the tyres and switches to the car's own after a lap or two.\n\n" +
+            "How R2 warns you when the driven tyres slide past their grip limit.\n\n" +
             "**Pulse:** R2 resistance pulses between normal and hard, warning you to ease off.\n" +
             "**Constant:** R2 pushes back firmly with a stiff buzz, warning you to ease off.");
         BrakeFeedbackRow.ShowHelp(
